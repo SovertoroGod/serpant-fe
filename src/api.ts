@@ -1,40 +1,9 @@
-export type ApiConfig =
-  | { ok: true; baseUrl: string; origin: string }
-  | { ok: false; error: string };
+import { getApiConfig } from '@/shared/api/config';
 
 export type HealthResponse = {
   status: 'ok';
   service: 'serpent-snap-api';
 };
-
-export function getApiConfig(value: string | undefined): ApiConfig {
-  if (!value?.trim()) {
-    return {
-      ok: false,
-      error: 'VITE_API_BASE_URL is missing. Set the public API URL in your environment and restart or rebuild the frontend.',
-    };
-  }
-
-  try {
-    const url = new URL(value.trim());
-    if (
-      !['http:', 'https:'].includes(url.protocol) ||
-      url.username || url.password || url.search || url.hash
-    ) {
-      throw new Error('Invalid API URL');
-    }
-    return {
-      ok: true,
-      baseUrl: url.href.replace(/\/+$/, ''),
-      origin: url.origin,
-    };
-  } catch {
-    return {
-      ok: false,
-      error: 'VITE_API_BASE_URL must be an absolute HTTP(S) URL without credentials, a query, or a fragment.',
-    };
-  }
-}
 
 function isHealthResponse(value: unknown): value is HealthResponse {
   return (

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { checkHealth, getApiConfig } from './api';
+import { checkHealth } from './api';
+import { getApiConfig } from '@/shared/api/config';
 
 const baseUrl = 'http://127.0.0.1:5000';
 const healthy = { status: 'ok', service: 'serpent-snap-api' };
