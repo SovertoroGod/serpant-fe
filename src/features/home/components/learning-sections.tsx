@@ -92,7 +92,7 @@ export function QuestionsSection() {
       <div className="grid gap-8 lg:grid-cols-3">
         <div><p className="home-eyebrow">Good questions</p><h2 id="questions-title" className="mt-4 text-3xl font-semibold tracking-tight">Know the limits.<br />Stay curious.</h2></div>
         <div className="lg:col-span-2">
-          <details className="home-faq"><summary>Can I upload a photo for identification?</summary><p>Not yet on this website. The project has a trained model for six named categories plus an unknown class, but the website prediction service is not connected. For now, explore the educational guide; do not use its illustrations to identify a snake.</p></details>
+          <details className="home-faq"><summary>Can I upload a photo for identification?</summary><p>Yes, on the Identify page. The trained model suggests one of six categories plus an unknown class, and it rejects photos it is not confident about. Treat the result as a hint only: never use it to decide whether a snake is safe to approach or handle, and seek urgent medical care after any suspected bite.</p></details>
           <details className="home-faq"><summary>Does “non-venomous” mean safe to handle?</summary><p>No. Any snake may bite when threatened, and large constrictors can cause serious injury. Never handle a wild snake, regardless of a guide entry or a model prediction.</p></details>
           <details className="home-faq"><summary>Does the guide cover every local snake?</summary><p>No. These six entries reflect the project’s model categories, not a complete regional checklist or a ranking of the most common snakes. “Cobra” is a broad category; an exact species cannot be inferred from that label alone.</p></details>
         </div>

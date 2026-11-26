@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-router';
 import { HealthPage } from '@/features/health/pages/health-page';
 import { HomePage } from '@/features/home/home-page';
+import { IdentifyPage } from '@/features/prediction/pages/identify-page';
 import { AccountPage } from '@/features/auth/pages/account-page';
 import { LoginPage } from '@/features/auth/pages/login-page';
 import { RegisterPage } from '@/features/auth/pages/register-page';
@@ -81,6 +82,7 @@ function RootLayout() {
           <Link to="/" className="text-xl font-bold tracking-tight text-primary">Serpent Snap</Link>
           <div className="flex flex-wrap items-center gap-1">
             <Link to="/" activeProps={{ 'aria-current': 'page' }} className="min-h-11 content-center rounded-lg px-3 text-sm font-semibold text-primary">Overview</Link>
+            <Link to="/identify" activeProps={{ 'aria-current': 'page' }} className="min-h-11 content-center rounded-lg px-3 text-sm font-semibold text-primary">Identify</Link>
             {authenticated ? (
               <Link to="/account" activeProps={{ 'aria-current': 'page' }} className="min-h-11 content-center rounded-lg px-3 text-sm font-semibold text-primary">Account</Link>
             ) : (
@@ -106,6 +108,7 @@ const rootRoute = createRootRoute({
 
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage });
 const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: '/status', component: HealthPage });
+const identifyRoute = createRoute({ getParentRoute: () => rootRoute, path: '/identify', component: IdentifyPage });
 
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -180,6 +183,7 @@ export const router = createRouter({
   routeTree: rootRoute.addChildren([
     indexRoute,
     statusRoute,
+    identifyRoute,
     loginRoute,
     registerRoute,
     accountRoute,

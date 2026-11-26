@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useSessionStore } from '@/features/auth/model/session-store';
 import { BrandLogo } from '@/shared/ui/brand-logo';
+import { AccountMenu } from './components/account-menu';
 import { SpeciesGuide } from './components/species-guide';
 import { ConservationSection, FirstAidSection, KnowledgeSection, QuestionsSection } from './components/learning-sections';
 
@@ -14,12 +15,13 @@ export function HomePage() {
           <Link to="/" className="home-brand" aria-label="Serpent Snap home"><BrandLogo /><span className="text-xl">Serpent Snap<span className="block text-xs font-normal tracking-normal text-muted">Know more. Fear less.</span></span></Link>
           <nav aria-label="Main navigation" className="order-3 flex w-full flex-wrap justify-center gap-1 border-t border-border/60 pt-3 lg:order-none lg:w-auto lg:border-0 lg:pt-0">
             <a className="home-nav-link" href="#species">Species guide</a>
+            <Link to="/identify" className="home-nav-link">Identify a snake</Link>
             <a className="home-nav-link" href="#knowledge">Learn</a>
             <a className="home-nav-link" href="#conservation">Conservation</a>
           </nav>
           <div className="flex items-center gap-2">
             <a href="#first-aid" className="home-emergency-link"><svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg> Bite first aid</a>
-            {authenticated ? <Link to="/account" className="home-nav-link">My account <span className="ml-2" aria-hidden="true">↗</span></Link> : <Link to="/login" className="home-nav-link">Sign in <span className="ml-2" aria-hidden="true">↗</span></Link>}
+            {authenticated ? <AccountMenu /> : <Link to="/login" className="home-nav-link">Sign in <span className="ml-2" aria-hidden="true">↗</span></Link>}
           </div>
         </div>
       </header>
@@ -32,6 +34,7 @@ export function HomePage() {
               <p className="home-copy mt-6">Every snake has a role in nature. Get to know six remarkable snakes, learn what to do after a bite, and discover how we can live safely alongside them.</p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <a href="#species" className="home-button">Explore the species <span aria-hidden="true">↗</span></a>
+                <Link to="/identify" className="home-button-secondary">Identify a photo <span aria-hidden="true">→</span></Link>
                 <a href="#knowledge" className="home-button-secondary">Learn to stay safe <span aria-hidden="true">→</span></a>
               </div>
               <div className="mt-8 flex max-w-md items-start gap-3 border-l-2 border-border pl-4">

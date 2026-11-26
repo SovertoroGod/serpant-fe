@@ -27,6 +27,11 @@
   .home-mission-number { @apply font-serif text-3xl text-primary; }
   .home-mission-title { @apply text-sm font-semibold; }
   .home-mission-text { @apply mt-1 text-xs leading-relaxed text-muted; }
+  .home-carousel { @apply relative; }
+  .home-carousel-track { @apply flex snap-x snap-mandatory gap-6 overflow-x-auto pb-4; scrollbar-width: none; -ms-overflow-style: none; }
+  .home-carousel-track::-webkit-scrollbar { display: none; }
+  .home-carousel-track:focus-visible { @apply outline-none ring-2 ring-primary ring-offset-2 ring-offset-auth-canvas; }
+  .home-carousel-slide { @apply w-full flex-none snap-start md:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)]; }
   .home-species-art { @apply aspect-square bg-field-paper; background-image: url('/snake-guide-illustrations.png'); background-size: 300% 200%; background-repeat: no-repeat; }
   .home-species-art[data-art='0'] { background-position: 0% 0%; }
   .home-species-art[data-art='1'] { background-position: 50% 0%; }
