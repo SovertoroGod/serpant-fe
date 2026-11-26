@@ -1,3 +1,4 @@
+import { buildSpeciesQueryString } from '@/features/home/api/species-api';
 import { isSpeciesLabel, type SpeciesLabel } from '@/features/home/data/species';
 import { getApiConfig } from '@/shared/api/config';
 import {
@@ -6,7 +7,9 @@ import {
   type AdminLoginInput,
   type AdminSession,
   type AdminSpeciesSlot,
+  type PaginatedAdminSpeciesSlots,
   type SpeciesCardContent,
+  type SpeciesListQuery,
 } from '../model/admin-types';
 
 type RequestOptions = {
@@ -105,11 +108,21 @@ export function parseAdminSlot(data: unknown): AdminSpeciesSlot {
   };
 }
 
-export function parseAdminSlots(data: unknown): AdminSpeciesSlot[] {
+export function parseAdminSlots(data: unknown): PaginatedAdminSpeciesSlots {
   if (!isRecord(data) || !Array.isArray(data.cards)) {
     throw new AdminError('invalid_response', 'The API returned an unexpected species-cards list.');
   }
-  return data.cards.map(parseAdminSlot);
+  const cards = data.cards.map(parseAdminSlot);
+  const total = isFiniteNumber(data.total) && Number.isInteger(data.total) ? data.total : cards.length;
+  const page = isFiniteNumber(data.page) && Number.isInteger(data.page) ? data.page : 1;
+  const perPage = isFiniteNumber(data.per_page) && Number.isInteger(data.per_page) ? data.per_page : 6;
+  const totalPages =
+    isFiniteNumber(data.total_pages) && Number.isInteger(data.total_pages)
+      ? data.total_pages
+      : total > 0
+        ? Math.ceil(total / perPage)
+        : 0;
+  return { cards, total, page, perPage, totalPages };
 }
 
 function errorFromStatus(status: number, data: unknown): AdminError {
@@ -231,10 +244,15 @@ export function createAdminClient(baseUrl: string) {
     );
   }
 
-  async function getSpeciesCards(token: string | null, signal?: AbortSignal): Promise<AdminSpeciesSlot[]> {
+  async function getSpeciesCards(
+    token: string | null,
+    query: SpeciesListQuery = {},
+    signal?: AbortSignal,
+  ): Promise<PaginatedAdminSpeciesSlots> {
     if (!token) throw new AdminError('missing_token', 'Admin sign-in required.', 401);
+    const qs = buildSpeciesQueryString(query);
     const data = expectOk(
-      await sendAdminJson(baseUrl, '/admin/species-cards', {
+      await sendAdminJson(baseUrl, `/admin/species-cards${qs}`, {
         method: 'GET',
         token,
         signal,

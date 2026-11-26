@@ -1,4 +1,5 @@
-import { queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
+import type { SpeciesListQuery } from '@/features/admin/model/admin-types';
 import { getApiConfig } from '@/shared/api/config';
 import {
   isSpeciesLabel,
@@ -20,15 +21,47 @@ export interface PublicSpeciesCard {
   updatedAt: number;
 }
 
+export interface PaginatedPublicSpeciesCards {
+  cards: PublicSpeciesCard[];
+  total: number;
+  page: number;
+  perPage: number;
+  totalPages: number;
+}
+
 export const publicSpeciesKeys = {
   all: ['species-cards'] as const,
+  list: (query: SpeciesListQuery = {}) =>
+    [
+      ...publicSpeciesKeys.all,
+      {
+        q: query.q?.trim() ?? '',
+        name: query.name?.trim() ?? '',
+        venomous: query.venomous ?? 'all',
+        page: query.page ?? 1,
+        perPage: query.perPage ?? 6,
+      },
+    ] as const,
 };
+
+export function buildSpeciesQueryString(query: SpeciesListQuery = {}): string {
+  const params = new URLSearchParams();
+  const q = query.q?.trim();
+  if (q) params.set('q', q);
+  const name = query.name?.trim();
+  if (name) params.set('name', name);
+  if (query.venomous && query.venomous !== 'all') params.set('venomous', query.venomous);
+  if (query.page && query.page > 1) params.set('page', String(query.page));
+  if (query.perPage && query.perPage !== 6) params.set('per_page', String(query.perPage));
+  const encoded = params.toString();
+  return encoded ? `?${encoded}` : '';
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function parsePublicSpeciesCards(data: unknown): PublicSpeciesCard[] {
+export function parsePublicSpeciesCards(data: unknown): PaginatedPublicSpeciesCards {
   if (!isRecord(data) || !Array.isArray(data.cards)) {
     throw new Error('The API returned an unexpected species-cards response.');
   }
@@ -74,13 +107,27 @@ export function parsePublicSpeciesCards(data: unknown): PublicSpeciesCard[] {
     });
   }
 
-  return cards;
+  const total = typeof data.total === 'number' && Number.isInteger(data.total) ? data.total : cards.length;
+  const page = typeof data.page === 'number' && Number.isInteger(data.page) ? data.page : 1;
+  const perPage = typeof data.per_page === 'number' && Number.isInteger(data.per_page) ? data.per_page : 6;
+  const totalPages =
+    typeof data.total_pages === 'number' && Number.isInteger(data.total_pages)
+      ? data.total_pages
+      : total > 0
+        ? Math.ceil(total / perPage)
+        : 0;
+
+  return { cards, total, page, perPage, totalPages };
 }
 
 export async function fetchPublicSpeciesCards(
   baseUrl: string = import.meta.env.VITE_API_BASE_URL ?? '',
-  { signal, timeoutMs = 10_000 }: { signal?: AbortSignal; timeoutMs?: number } = {},
-): Promise<PublicSpeciesCard[]> {
+  {
+    query = {},
+    signal,
+    timeoutMs = 10_000,
+  }: { query?: SpeciesListQuery; signal?: AbortSignal; timeoutMs?: number } = {},
+): Promise<PaginatedPublicSpeciesCards> {
   const config = getApiConfig(baseUrl);
   if (!config.ok) throw new Error(config.error);
   signal?.throwIfAborted();
@@ -95,7 +142,8 @@ export async function fetchPublicSpeciesCards(
   }, timeoutMs);
 
   try {
-    const response = await fetch(`${config.baseUrl}/species-cards`, {
+    const qs = buildSpeciesQueryString(query);
+    const response = await fetch(`${config.baseUrl}/species-cards${qs}`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
       credentials: 'omit',
@@ -137,14 +185,16 @@ export async function fetchPublicSpeciesCards(
 }
 
 export function publicSpeciesQueryOptions(
+  query: SpeciesListQuery = {},
   baseUrl: string = import.meta.env.VITE_API_BASE_URL ?? '',
 ) {
   return queryOptions({
-    queryKey: publicSpeciesKeys.all,
-    queryFn: ({ signal }) => fetchPublicSpeciesCards(baseUrl, { signal }),
+    queryKey: publicSpeciesKeys.list(query),
+    queryFn: ({ signal }) => fetchPublicSpeciesCards(baseUrl, { query, signal }),
     staleTime: 30_000,
     refetchOnMount: true,
     refetchOnWindowFocus: true,
+    placeholderData: keepPreviousData,
     retry: 1,
   });
 }

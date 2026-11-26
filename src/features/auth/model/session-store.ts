@@ -9,13 +9,20 @@ export type AuthStatus = 'unauthenticated' | 'checking' | 'authenticated' | 'ver
 
 export type SessionState = {
   status: AuthStatus;
+  /** The short-lived access credential. Sent as `Authorization: Bearer`. */
   token: string | null;
+  /** Single-use refresh credential; exchanged for a fresh pair. */
+  refreshToken: string | null;
   userId: number | null;
   email: string | null;
-  /** Unix seconds, from the server. Never used as an authorization decision. */
+  /** Access-token expiry in Unix seconds. Never used as an authorization decision. */
   expiresAt: number | null;
+  /** Absolute refresh-family expiry in Unix seconds. */
+  refreshExpiresAt: number | null;
   verificationError: string | null;
   beginVerification: (session: AuthSession) => void;
+  /** Swaps credentials after a refresh without dropping authenticated status. */
+  applyRefreshedSession: (session: AuthSession) => void;
   markAuthenticated: () => void;
   markVerificationFailed: (message: string) => void;
   clearSession: () => void;
@@ -47,9 +54,11 @@ export function waitForSessionSettled(): Promise<void> {
 export const initialSessionState = {
   status: 'unauthenticated' as AuthStatus,
   token: null,
+  refreshToken: null,
   userId: null,
   email: null,
   expiresAt: null,
+  refreshExpiresAt: null,
   verificationError: null,
 };
 
@@ -64,16 +73,28 @@ export const useSessionStore = create<SessionState>((set) => ({
     startVerificationWait();
     set({
       status: 'checking',
-      token: session.token,
+      token: session.accessToken,
+      refreshToken: session.refreshToken,
       userId: session.userId,
       email: session.email,
-      expiresAt: session.expiresAt,
+      expiresAt: session.accessExpiresAt,
+      refreshExpiresAt: session.refreshExpiresAt,
       verificationError: null,
     });
   },
   markAuthenticated: () => {
     set({ status: 'authenticated', verificationError: null });
     finishVerificationWait();
+  },
+  applyRefreshedSession: (session) => {
+    set({
+      token: session.accessToken,
+      refreshToken: session.refreshToken,
+      userId: session.userId,
+      email: session.email,
+      expiresAt: session.accessExpiresAt,
+      refreshExpiresAt: session.refreshExpiresAt,
+    });
   },
   markVerificationFailed: (message) => {
     set({ status: 'verification-error', verificationError: message });
@@ -87,6 +108,10 @@ export const useSessionStore = create<SessionState>((set) => ({
 
 export function getAuthToken(): string | null {
   return useSessionStore.getState().token;
+}
+
+export function getRefreshToken(): string | null {
+  return useSessionStore.getState().refreshToken;
 }
 
 export const LEGACY_SESSION_STORAGE_KEY = 'serpent-snap.auth.session';

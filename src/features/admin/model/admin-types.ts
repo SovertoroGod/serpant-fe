@@ -33,6 +33,26 @@ export interface AdminSpeciesSlot {
   content: SpeciesCardContent | null;
 }
 
+export type VenomFilter = 'all' | 'venomous' | 'non-venomous';
+
+export type SpeciesListViewMode = 'card' | 'table';
+
+export interface SpeciesListQuery {
+  q?: string;
+  name?: string;
+  venomous?: VenomFilter;
+  page?: number;
+  perPage?: number;
+}
+
+export interface PaginatedAdminSpeciesSlots {
+  cards: AdminSpeciesSlot[];
+  total: number;
+  page: number;
+  perPage: number;
+  totalPages: number;
+}
+
 export const CARD_FIELD_LIMITS = {
   commonName: 100,
   scientificName: 160,

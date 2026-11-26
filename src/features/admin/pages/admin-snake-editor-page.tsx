@@ -395,7 +395,7 @@ export function AdminSnakeEditorPage() {
     );
   }
 
-  const slot = cardsQuery.data.find((item) => item.label === label);
+  const slot = cardsQuery.data.cards.find((item) => item.label === label);
   if (!slot) {
     return (
       <div role="alert" className="space-y-4 rounded-2xl border border-border bg-surface p-8">

@@ -73,7 +73,7 @@ describe('adminClient', () => {
     ).rejects.toMatchObject({ code: 'validation_error', status: 400 });
   });
 
-  it('parses six admin species card slots including null content', async () => {
+  it('parses paginated admin species card slots including null content', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValueOnce(
@@ -87,12 +87,16 @@ describe('adminClient', () => {
               content: null,
             },
           ],
+          total: 6,
+          page: 1,
+          per_page: 6,
+          total_pages: 1,
         }),
       ),
     );
 
-    const slots = await client.getSpeciesCards('tok');
-    expect(slots).toEqual([
+    const result = await client.getSpeciesCards('tok');
+    expect(result.cards).toEqual([
       {
         label: 'cobra',
         venomous: true,
@@ -101,6 +105,9 @@ describe('adminClient', () => {
         content: null,
       },
     ]);
+    expect(result.total).toBe(6);
+    expect(result.page).toBe(1);
+    expect(result.totalPages).toBe(1);
   });
 
   it('throws AdminError when logout server revocation fails', async () => {

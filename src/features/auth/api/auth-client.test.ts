@@ -9,9 +9,16 @@ const wireSession = {
   email: 'ash@example.com',
   provider: 'local',
   provider_id: '',
+  access_token: 'token.value',
+  access_expires_at: 1_800_000_000,
+  access_expires_in: 3600,
+  refresh_token: 'refresh.value',
+  refresh_expires_at: 1_802_000_000,
+  refresh_expires_in: 2592000,
+  // Legacy aliases still emitted by the backend.
   session_token: 'token.value',
   expires_at: 1_800_000_000,
-  expires_in: 604800,
+  expires_in: 3600,
 };
 
 const wireUser = {
@@ -43,13 +50,24 @@ afterEach(() => {
 describe('response validation', () => {
   it('maps a session payload to domain fields', () => {
     expect(parseSession(wireSession)).toEqual({
-      token: 'token.value',
+      accessToken: 'token.value',
+      refreshToken: 'refresh.value',
       userId: 7,
       email: 'ash@example.com',
       provider: 'local',
       providerId: '',
-      expiresAt: 1_800_000_000,
+      accessExpiresAt: 1_800_000_000,
+      refreshExpiresAt: 1_802_000_000,
     });
+  });
+
+  it('accepts the legacy session_token/expires_at aliases', () => {
+    const legacy: Record<string, unknown> = { ...wireSession };
+    delete legacy.access_token;
+    delete legacy.access_expires_at;
+    const parsed = parseSession(legacy);
+    expect(parsed.accessToken).toBe('token.value');
+    expect(parsed.accessExpiresAt).toBe(1_800_000_000);
   });
 
   it('defaults a missing provider to local', () => {
@@ -62,15 +80,18 @@ describe('response validation', () => {
     null,
     [],
     {},
-    { ...wireSession, session_token: '' },
+    { ...wireSession, access_token: '' },
+    { ...wireSession, refresh_token: '' },
+    { ...wireSession, refresh_token: 7 },
     { ...wireSession, user_id: '7' },
     { ...wireSession, user_id: 0 },
     { ...wireSession, user_id: 1.5 },
     { ...wireSession, email: '' },
     { ...wireSession, provider: 'facebook' },
-    { ...wireSession, expires_at: Number.POSITIVE_INFINITY },
-    { ...wireSession, expires_at: Number.NaN },
-    { ...wireSession, expires_at: 0 },
+    { ...wireSession, access_expires_at: Number.POSITIVE_INFINITY },
+    { ...wireSession, access_expires_at: Number.NaN },
+    { ...wireSession, access_expires_at: 0 },
+    { ...wireSession, refresh_expires_at: Number.NaN },
   ])('rejects a malformed session payload: %j', (payload) => {
     expect(() => parseSession(payload)).toThrowError(/unexpected auth response/);
   });
@@ -107,7 +128,7 @@ describe('registration', () => {
 
     await expect(
       client.register({ email: ' Ash@Example.com ', password: 'correct horse', username: ' Ash ' }),
-    ).resolves.toMatchObject({ token: 'token.value', userId: 7 });
+    ).resolves.toMatchObject({ accessToken: 'token.value', userId: 7 });
 
     expect(fetchMock).toHaveBeenCalledWith(
       `${baseUrl}/register`,
@@ -183,7 +204,7 @@ describe('Google transport', () => {
   it('exchanges the exact callback payload for an in-memory session', async () => {
     const fetchMock = mockJson({ ...wireSession, provider: 'google' });
     const input = { state: 'state', code: 'code', browser_verifier: 'ab'.repeat(32) };
-    await expect(createAuthClient(baseUrl).googleCallback(input)).resolves.toMatchObject({ token: 'token.value', provider: 'google' });
+    await expect(createAuthClient(baseUrl).googleCallback(input)).resolves.toMatchObject({ accessToken: 'token.value', provider: 'google' });
     expect(fetchMock).toHaveBeenCalledWith(`${baseUrl}/oauth/google/callback`, expect.objectContaining({
       method: 'POST', credentials: 'omit', body: JSON.stringify(input),
     }));
@@ -252,6 +273,43 @@ describe('current user', () => {
   });
 });
 
+describe('refresh', () => {
+  it('exchanges the refresh token for a new pair', async () => {
+    const fetchMock = mockJson({ ...wireSession, access_token: 'new.token', refresh_token: 'new.refresh' });
+    const client = createAuthClient(baseUrl);
+
+    await expect(client.refresh('refresh.value')).resolves.toMatchObject({
+      accessToken: 'new.token',
+      refreshToken: 'new.refresh',
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/refresh`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ refresh_token: 'refresh.value' }),
+      }),
+    );
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
+  });
+
+  it('refuses to call /refresh without a credential', async () => {
+    const fetchMock = mockJson(wireSession);
+    const client = createAuthClient(baseUrl);
+    await expect(client.refresh(null)).rejects.toMatchObject({ code: 'missing_token', status: 401 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a rejected refresh token without retry', async () => {
+    const fetchMock = mockJson({ error: 'invalid_refresh_token', message: 'expired' }, 401);
+    const client = createAuthClient(baseUrl);
+    await expect(client.refresh('stale.refresh')).rejects.toMatchObject({
+      code: 'invalid_refresh_token',
+      status: 401,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('logout', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -267,6 +325,21 @@ describe('logout', () => {
       expect.objectContaining({
         method: 'POST',
         headers: expect.objectContaining({ Authorization: 'Bearer token.value' }),
+      }),
+    );
+  });
+
+  it('sends the refresh token so the family can be revoked', async () => {
+    const fetchMock = mockJson({ status: 'ok' });
+    const client = createAuthClient(baseUrl);
+
+    await client.logout('token.value', 'refresh.value');
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/logout`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ refresh_token: 'refresh.value' }),
       }),
     );
   });

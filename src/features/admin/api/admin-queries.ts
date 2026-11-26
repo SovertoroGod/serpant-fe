@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   queryOptions,
   useMutation,
   useQuery,
@@ -15,14 +16,27 @@ import {
   type AdminLoginInput,
   type AdminSession,
   type AdminSpeciesSlot,
+  type PaginatedAdminSpeciesSlots,
   type SpeciesCardContent,
+  type SpeciesListQuery,
 } from '../model/admin-types';
 import { adminClient } from './admin-client';
 
 export const adminKeys = {
   all: ['admin'] as const,
   me: () => [...adminKeys.all, 'me'] as const,
-  speciesCards: () => [...adminKeys.all, 'species-cards'] as const,
+  speciesCardsAll: () => [...adminKeys.all, 'species-cards'] as const,
+  speciesCards: (query: SpeciesListQuery = {}) =>
+    [
+      ...adminKeys.speciesCardsAll(),
+      {
+        q: query.q?.trim() ?? '',
+        name: query.name?.trim() ?? '',
+        venomous: query.venomous ?? 'all',
+        page: query.page ?? 1,
+        perPage: query.perPage ?? 6,
+      },
+    ] as const,
 };
 
 function toAdminError(error: unknown): AdminError {
@@ -55,19 +69,23 @@ export function adminMeQueryOptions() {
   });
 }
 
-export function adminSpeciesCardsQueryOptions(queryClient: QueryClient) {
+export function adminSpeciesCardsQueryOptions(
+  queryClient: QueryClient,
+  query: SpeciesListQuery = {},
+) {
   return queryOptions({
-    queryKey: adminKeys.speciesCards(),
+    queryKey: adminKeys.speciesCards(query),
     queryFn: async ({ signal }) => {
       const requestToken = useAdminSessionStore.getState().token;
       try {
-        return await adminClient.getSpeciesCards(requestToken, signal);
+        return await adminClient.getSpeciesCards(requestToken, query, signal);
       } catch (error) {
         handleAdminAuthFailure(queryClient, error, requestToken);
         throw error;
       }
     },
     staleTime: 30_000,
+    placeholderData: keepPreviousData,
     retry: false,
     refetchOnWindowFocus: false,
   });
@@ -144,11 +162,11 @@ export function useAdminLogoutMutation() {
   });
 }
 
-export function useAdminSpeciesCardsQuery() {
+export function useAdminSpeciesCardsQuery(query: SpeciesListQuery = {}) {
   const queryClient = useQueryClient();
   const authenticated = useAdminSessionStore((state) => state.status === 'authenticated');
   return useQuery({
-    ...adminSpeciesCardsQueryOptions(queryClient),
+    ...adminSpeciesCardsQueryOptions(queryClient, query),
     enabled: authenticated,
   });
 }
@@ -167,10 +185,19 @@ export function useUpdateSpeciesCardMutation(label: SpeciesLabel) {
       }
     },
     onSuccess: (updatedSlot: AdminSpeciesSlot) => {
-      queryClient.setQueryData<AdminSpeciesSlot[]>(adminKeys.speciesCards(), (prev) =>
-        prev ? prev.map((slot) => (slot.label === updatedSlot.label ? updatedSlot : slot)) : prev,
+      queryClient.setQueriesData<PaginatedAdminSpeciesSlots>(
+        { queryKey: adminKeys.speciesCardsAll() },
+        (prev) =>
+          prev
+            ? {
+                ...prev,
+                cards: prev.cards.map((slot) =>
+                  slot.label === updatedSlot.label ? updatedSlot : slot,
+                ),
+              }
+            : prev,
       );
-      void queryClient.invalidateQueries({ queryKey: adminKeys.speciesCards() });
+      void queryClient.invalidateQueries({ queryKey: adminKeys.speciesCardsAll() });
       void queryClient.invalidateQueries({ queryKey: publicSpeciesKeys.all });
     },
   });

@@ -10,7 +10,7 @@ vi.mock('./auth-client', async (importOriginal) => {
   return { ...actual, authClient: actual.createAuthClient('http://127.0.0.1:5000') };
 });
 
-const { authKeys, establishSession, loginWithPassword } = await import('./auth-queries');
+const { authKeys, establishSession, loginWithPassword, refreshSession } = await import('./auth-queries');
 
 const wireSession = {
   status: 'ok',
@@ -18,9 +18,22 @@ const wireSession = {
   email: 'ash@example.com',
   provider: 'local',
   provider_id: '',
+  access_token: 'token.value',
+  access_expires_at: 1_800_000_000,
+  access_expires_in: 3600,
+  refresh_token: 'refresh.value',
+  refresh_expires_at: 1_802_000_000,
+  refresh_expires_in: 2592000,
   session_token: 'token.value',
   expires_at: 1_800_000_000,
-  expires_in: 604800,
+  expires_in: 3600,
+};
+
+const wireRefreshedSession = {
+  ...wireSession,
+  access_token: 'new-access.token',
+  access_expires_at: 1_800_003_600,
+  refresh_token: 'new-refresh.token',
 };
 
 const wireUser = {
@@ -69,15 +82,16 @@ describe('sign-in verification', () => {
     expect(queryClient.getQueryData(authKeys.me())).toMatchObject({ id: 7, displayName: 'Ash' });
   });
 
-  it('clears the credential when /me rejects the token', async () => {
+  it('clears the credential when /me and the refresh are both rejected', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(jsonResponse(wireSession))
-      .mockResolvedValueOnce(jsonResponse({ error: 'invalid_token', message: 'expired' }, 401)));
+      .mockResolvedValueOnce(jsonResponse({ error: 'invalid_token', message: 'expired' }, 401))
+      .mockResolvedValueOnce(jsonResponse({ error: 'invalid_refresh_token', message: 'expired' }, 401)));
     const queryClient = createQueryClient();
 
     await expect(
       loginWithPassword(queryClient, { email: 'ash@example.com', password: 'secret' }),
-    ).rejects.toMatchObject({ code: 'invalid_token', status: 401 });
+    ).rejects.toMatchObject({ code: 'invalid_refresh_token', status: 401 });
 
     expect(useSessionStore.getState()).toMatchObject({ status: 'unauthenticated', token: null });
     expect(queryClient.getQueryData(authKeys.me())).toBeUndefined();
@@ -139,6 +153,118 @@ describe('sign-in verification', () => {
   });
 });
 
+function putAuthenticatedSession(overrides: Partial<{
+  accessToken: string; refreshToken: string; userId: number; email: string;
+  accessExpiresAt: number; refreshExpiresAt: number;
+}> = {}) {
+  const session = {
+    accessToken: 'token.value',
+    refreshToken: 'refresh.value',
+    userId: 7,
+    email: 'ash@example.com',
+    provider: 'local' as const,
+    providerId: '',
+    accessExpiresAt: 1_800_000_000,
+    refreshExpiresAt: 1_802_000_000,
+    ...overrides,
+  };
+  useSessionStore.getState().beginVerification(session);
+  useSessionStore.getState().markAuthenticated();
+  return session;
+}
+
+describe('refresh lifecycle', () => {
+  it('refreshes an expired access token and retries /me exactly once', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ error: 'invalid_token', message: 'expired' }, 401))
+      .mockResolvedValueOnce(jsonResponse(wireRefreshedSession))
+      .mockResolvedValueOnce(jsonResponse(wireUser));
+    vi.stubGlobal('fetch', fetchMock);
+    const queryClient = createQueryClient();
+
+    const user = await establishSession(queryClient, {
+      accessToken: 'token.value',
+      refreshToken: 'refresh.value',
+      userId: 7,
+      email: 'ash@example.com',
+      provider: 'local',
+      providerId: '',
+      accessExpiresAt: 1_800_000_000,
+      refreshExpiresAt: 1_802_000_000,
+    });
+
+    expect(user.displayName).toBe('Ash');
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      `${baseUrl}/me`,
+      `${baseUrl}/refresh`,
+      `${baseUrl}/me`,
+    ]);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ refresh_token: 'refresh.value' });
+    expect(useSessionStore.getState()).toMatchObject({
+      status: 'authenticated',
+      token: 'new-access.token',
+      refreshToken: 'new-refresh.token',
+    });
+  });
+
+  it('shares one refresh request across concurrent callers', async () => {
+    putAuthenticatedSession();
+    let resolveRefresh: ((response: Response) => void) | undefined;
+    const pending = new Promise<Response>((resolve) => {
+      resolveRefresh = resolve;
+    });
+    const fetchMock = vi.fn().mockReturnValue(pending);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const first = refreshSession();
+    const second = refreshSession();
+    resolveRefresh?.(jsonResponse(wireRefreshedSession));
+
+    await expect(first).resolves.toMatchObject({ accessToken: 'new-access.token' });
+    await expect(second).resolves.toMatchObject({ accessToken: 'new-access.token' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the session when the refresh token is rejected', async () => {
+    putAuthenticatedSession();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      jsonResponse({ error: 'invalid_refresh_token', message: 'expired' }, 401),
+    ));
+
+    await expect(refreshSession()).rejects.toMatchObject({ code: 'invalid_refresh_token', status: 401 });
+    expect(useSessionStore.getState()).toMatchObject({ status: 'unauthenticated', token: null, refreshToken: null });
+  });
+
+  it('does not overwrite a newer session with a stale refresh result', async () => {
+    putAuthenticatedSession();
+    let resolveRefresh: ((response: Response) => void) | undefined;
+    const pending = new Promise<Response>((resolve) => {
+      resolveRefresh = resolve;
+    });
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(pending));
+
+    const refreshing = refreshSession();
+    // A different sign-in replaces the credential while refresh is in flight.
+    useSessionStore.getState().beginVerification({
+      accessToken: 'other.token',
+      refreshToken: 'other.refresh',
+      userId: 9,
+      email: 'other@example.com',
+      provider: 'local',
+      providerId: '',
+      accessExpiresAt: 1_800_000_000,
+      refreshExpiresAt: 1_802_000_000,
+    });
+    resolveRefresh?.(jsonResponse(wireRefreshedSession));
+
+    await expect(refreshing).rejects.toMatchObject({ code: 'invalid_token' });
+    expect(useSessionStore.getState()).toMatchObject({
+      token: 'other.token',
+      refreshToken: 'other.refresh',
+    });
+  });
+});
+
 describe('establishSession', () => {
   it('does not mark a newer session authenticated from a stale attempt', async () => {
     let resolveMe: ((response: Response) => void) | undefined;
@@ -149,23 +275,27 @@ describe('establishSession', () => {
     const queryClient = createQueryClient();
 
     const pending = establishSession(queryClient, {
-      token: 'old.token',
+      accessToken: 'old.token',
+      refreshToken: 'old.refresh',
       userId: 1,
       email: 'old@example.com',
       provider: 'local',
       providerId: '',
-      expiresAt: 1_800_000_000,
+      accessExpiresAt: 1_800_000_000,
+      refreshExpiresAt: 1_802_000_000,
     });
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
 
     // A newer sign-in replaces the credential while the old /me is pending.
     useSessionStore.getState().beginVerification({
-      token: 'new.token',
+      accessToken: 'new.token',
+      refreshToken: 'new.refresh',
       userId: 2,
       email: 'new@example.com',
       provider: 'local',
       providerId: '',
-      expiresAt: 1_800_000_000,
+      accessExpiresAt: 1_800_000_000,
+      refreshExpiresAt: 1_802_000_000,
     });
     resolveMe?.(jsonResponse(wireUser));
 

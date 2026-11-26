@@ -8,12 +8,14 @@ import {
 import type { AuthSession } from './auth-types';
 
 const session: AuthSession = {
-  token: 'ash@example.com|local|7|1|2.signature',
+  accessToken: 'access.token',
+  refreshToken: 'refresh.token',
   userId: 7,
   email: 'ash@example.com',
   provider: 'local',
   providerId: '',
-  expiresAt: 1_800_000_000,
+  accessExpiresAt: 1_800_000_000,
+  refreshExpiresAt: 1_802_000_000,
 };
 
 beforeEach(() => {
@@ -36,10 +38,12 @@ describe('session lifecycle', () => {
     useSessionStore.getState().beginVerification(session);
     expect(useSessionStore.getState()).toMatchObject({
       status: 'checking',
-      token: session.token,
+      token: session.accessToken,
+      refreshToken: session.refreshToken,
       userId: 7,
       email: 'ash@example.com',
-      expiresAt: session.expiresAt,
+      expiresAt: session.accessExpiresAt,
+      refreshExpiresAt: session.refreshExpiresAt,
     });
 
     useSessionStore.getState().markAuthenticated();
@@ -52,8 +56,28 @@ describe('session lifecycle', () => {
 
     expect(useSessionStore.getState()).toMatchObject({
       status: 'verification-error',
-      token: session.token,
+      token: session.accessToken,
       verificationError: 'Could not reach the API.',
+    });
+  });
+
+  it('swaps credentials without dropping authenticated status', () => {
+    useSessionStore.getState().beginVerification(session);
+    useSessionStore.getState().markAuthenticated();
+
+    useSessionStore.getState().applyRefreshedSession({
+      ...session,
+      accessToken: 'new-access.token',
+      refreshToken: 'new-refresh.token',
+      accessExpiresAt: 1_800_003_600,
+      refreshExpiresAt: 1_802_000_000,
+    });
+
+    expect(useSessionStore.getState()).toMatchObject({
+      status: 'authenticated',
+      token: 'new-access.token',
+      refreshToken: 'new-refresh.token',
+      expiresAt: 1_800_003_600,
     });
   });
 
@@ -65,9 +89,11 @@ describe('session lifecycle', () => {
     expect(useSessionStore.getState()).toMatchObject({
       status: 'unauthenticated',
       token: null,
+      refreshToken: null,
       userId: null,
       email: null,
       expiresAt: null,
+      refreshExpiresAt: null,
       verificationError: null,
     });
   });

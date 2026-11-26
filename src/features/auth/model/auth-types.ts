@@ -4,15 +4,23 @@ export type AuthProvider = (typeof AUTH_PROVIDERS)[number];
 /** Backend minimum from `auth_store.register` (`len(password) < 10`). */
 export const MIN_PASSWORD_LENGTH = 10;
 
-/** Server-issued opaque bearer session. Held in memory for this tab only. */
+/**
+ * Server-issued credential pair. Held in memory for this tab only.
+ *
+ * `accessToken` is short-lived and authorizes API calls; `refreshToken` is
+ * long-lived, single-use per rotation, and only exchanges for a new pair.
+ */
 export type AuthSession = {
-  token: string;
+  accessToken: string;
+  refreshToken: string;
   userId: number;
   email: string;
   provider: AuthProvider;
   providerId: string;
   /** Unix seconds, as returned by the backend. Display/telemetry only. */
-  expiresAt: number;
+  accessExpiresAt: number;
+  /** Unix seconds. Absolute deadline of the refresh-token family. */
+  refreshExpiresAt: number;
 };
 
 export type AuthUser = {
@@ -55,6 +63,7 @@ export type AuthErrorCode =
   | 'invalid_credentials'
   | 'missing_token'
   | 'invalid_token'
+  | 'invalid_refresh_token'
   | 'invalid_user'
   | 'invalid_config'
   | 'invalid_response'

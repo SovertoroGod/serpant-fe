@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { publicSpeciesQueryOptions } from '../api/species-api';
-
-type VenomFilter = 'all' | 'venomous' | 'non-venomous';
+import type { VenomFilter } from '@/features/admin/model/admin-types';
 
 const filters: { value: VenomFilter; label: string }[] = [
   { value: 'all', label: 'All species' },
@@ -13,22 +12,32 @@ const filters: { value: VenomFilter; label: string }[] = [
 export function SpeciesGuide() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<VenomFilter>('all');
+  const [page, setPage] = useState(1);
+  const perPage = 6;
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const speciesQuery = useQuery(publicSpeciesQueryOptions());
-  const cards = speciesQuery.data ?? [];
+  const speciesQuery = useQuery(
+    publicSpeciesQueryOptions({ q: query, venomous: filter, page, perPage }),
+  );
+  const data = speciesQuery.data;
+  const cards = data?.cards ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 0;
 
-  const normalizedQuery = query.trim().toLowerCase().replace(/[’']/g, '');
-  const visibleSpecies = cards.filter((snake) => {
-    const names = `${snake.commonName} ${snake.scientificName} ${snake.label} ${snake.label.replace(/_/g, ' ')}`;
-    const matchesName = names.toLowerCase().replace(/[’']/g, '').includes(normalizedQuery);
-    const matchesVenom = filter === 'all' || snake.venomous === (filter === 'venomous');
-    return matchesName && matchesVenom;
-  });
+  function handleSearchChange(value: string) {
+    setQuery(value);
+    setPage(1);
+  }
+
+  function handleFilterChange(next: VenomFilter) {
+    setFilter(next);
+    setPage(1);
+  }
 
   function resetFilters() {
     setQuery('');
     setFilter('all');
+    setPage(1);
     searchRef.current?.focus();
   }
 
@@ -48,7 +57,7 @@ export function SpeciesGuide() {
 
         <div className="mt-8 rounded-2xl border border-border/60 bg-surface p-5 text-sm leading-relaxed text-muted">
           <p>
-            <strong className="font-semibold text-foreground">Learn, don’t identify by illustration.</strong>{' '}
+            <strong className="font-semibold text-foreground">Learn, don't identify by illustration.</strong>{' '}
             All images are AI-generated illustrations, not a reliable identification reference.
             Appearance alone cannot establish safety. Never handle a snake, even one described
             as non-venomous. Snakebites require urgent medical care; do not wait for identification.
@@ -65,7 +74,7 @@ export function SpeciesGuide() {
               id="species-search"
               type="text"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => handleSearchChange(event.target.value)}
               placeholder="Try a common or scientific name"
               aria-controls="species-results"
               className="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground placeholder:text-muted focus:border-primary"
@@ -78,7 +87,7 @@ export function SpeciesGuide() {
                 type="button"
                 aria-pressed={filter === option.value}
                 aria-controls="species-results"
-                onClick={() => setFilter(option.value)}
+                onClick={() => handleFilterChange(option.value)}
                 className={`min-h-11 rounded-full border px-5 py-2.5 text-sm font-medium transition-colors ${
                   filter === option.value
                     ? 'border-forest bg-forest text-on-forest'
@@ -131,22 +140,35 @@ export function SpeciesGuide() {
         ) : cards.length === 0 ? (
           <div
             id="species-results"
-            role="status"
             className="mt-8 rounded-2xl border border-border bg-surface px-6 py-12 text-center"
           >
-            <h3 className="text-xl font-semibold text-forest">No field guide entries published yet.</h3>
+            <h3 className="text-xl font-semibold text-forest">
+              {total === 0 && !query && filter === 'all'
+                ? 'No field guide entries published yet.'
+                : 'No snakes match your search.'}
+            </h3>
             <p className="mt-2 text-sm text-muted">
-              Species guide cards will appear here once they are added.
+              {total === 0 && !query && filter === 'all'
+                ? 'Species guide cards will appear here once they are added.'
+                : 'Try another name or explore all six entries.'}
             </p>
+            {(query || filter !== 'all') && (
+              <button type="button" onClick={resetFilters} className="home-button home-button-secondary mt-6 min-h-11">
+                Reset filters
+              </button>
+            )}
           </div>
         ) : (
           <>
-            <p role="status" aria-live="polite" aria-atomic="true" className="my-5 text-sm text-muted">
-              Showing {visibleSpecies.length} of {cards.length} field guide entries
-            </p>
+            <div className="my-5 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+              <p role="status" aria-live="polite" aria-atomic="true">
+                Showing {cards.length} of {total} field guide entries
+                {speciesQuery.isFetching ? ' · Updating…' : ''}
+              </p>
+            </div>
 
             <div id="species-results" className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {visibleSpecies.map((snake) => (
+              {cards.map((snake) => (
                 <article key={snake.label} className="min-w-0 rounded-2xl border border-border/60 bg-surface">
                   <div className="flex items-center justify-between gap-3 px-5 pt-5">
                     <span className="text-xs font-medium tabular-nums tracking-widest text-muted" aria-label={`Entry ${snake.artIndex + 1}`}>
@@ -189,16 +211,46 @@ export function SpeciesGuide() {
                   </div>
                 </article>
               ))}
-              {visibleSpecies.length === 0 && (
-                <div className="col-span-full rounded-2xl border border-border bg-surface px-6 py-12 text-center">
-                  <h3 className="text-xl font-semibold text-forest">No snakes match your search.</h3>
-                  <p className="mt-2 text-sm text-muted">Try another name or explore all entries.</p>
-                  <button type="button" onClick={resetFilters} className="home-button home-button-secondary mt-6 min-h-11">
-                    Reset filters
-                  </button>
-                </div>
-              )}
             </div>
+
+            {totalPages > 1 && (
+              <nav
+                aria-label="Field guide pagination"
+                className="mt-8 flex flex-wrap items-center justify-center gap-2"
+              >
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="min-h-11 rounded-full border border-border bg-surface px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-45"
+                >
+                  Previous
+                </button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNumber) => (
+                  <button
+                    key={pageNumber}
+                    type="button"
+                    aria-current={page === pageNumber ? 'page' : undefined}
+                    onClick={() => setPage(pageNumber)}
+                    className={`min-h-11 min-w-11 rounded-full border px-4 py-2.5 text-sm font-medium transition-colors ${
+                      page === pageNumber
+                        ? 'border-forest bg-forest text-on-forest'
+                        : 'border-border bg-surface text-foreground hover:border-primary hover:bg-accent'
+                    }`}
+                  >
+                    {pageNumber}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="min-h-11 rounded-full border border-border bg-surface px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-45"
+                >
+                  Next
+                </button>
+              </nav>
+            )}
           </>
         )}
       </div>

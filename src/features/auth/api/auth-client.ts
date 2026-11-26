@@ -3,8 +3,9 @@
  *
  *   POST /register   {email, password, username, provider: "local"}
  *   POST /login      {email, password, provider: "local"}
- *   POST /logout     Authorization: Bearer <token>
- *   GET  /me         Authorization: Bearer <token>
+ *   POST /logout     Authorization: Bearer <access>, {refresh_token}
+ *   POST /refresh    {refresh_token} -> new access/refresh pair
+ *   GET  /me         Authorization: Bearer <access>
  *
  * Responses are validated at this boundary; callers only see `AuthSession`,
  * `AuthUser`, or an `AuthError`. Tokens are never persisted here.
@@ -47,23 +48,37 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function parseSession(data: unknown): AuthSession {
   if (!isRecord(data)) throw new AuthError('invalid_response', INVALID_SESSION_RESPONSE);
-  const { session_token, user_id, email, provider = 'local', provider_id, expires_at } = data;
+  const {
+    access_token, session_token, refresh_token, refresh_expires_at,
+    access_expires_at, expires_at,
+    user_id, email, provider = 'local', provider_id,
+  } = data;
+
+  // `session_token`/`expires_at` are legacy aliases for the access credential.
+  const accessToken = typeof access_token === 'string' ? access_token : session_token;
+  const accessExpiresAt = access_expires_at ?? expires_at;
+  const refreshExpiresAt = refresh_expires_at ?? accessExpiresAt;
+
   if (
-    typeof session_token !== 'string' || !session_token ||
+    typeof accessToken !== 'string' || !accessToken ||
+    typeof refresh_token !== 'string' || !refresh_token ||
     !isFiniteNumber(user_id) || !Number.isInteger(user_id) || user_id <= 0 ||
     typeof email !== 'string' || !email ||
     !isProvider(provider) ||
-    !isFiniteNumber(expires_at) || expires_at <= 0
+    !isFiniteNumber(accessExpiresAt) || accessExpiresAt <= 0 ||
+    !isFiniteNumber(refreshExpiresAt) || refreshExpiresAt <= 0
   ) {
     throw new AuthError('invalid_response', INVALID_SESSION_RESPONSE);
   }
   return {
-    token: session_token,
+    accessToken,
+    refreshToken: refresh_token,
     userId: user_id,
     email,
     provider,
     providerId: typeof provider_id === 'string' ? provider_id : '',
-    expiresAt: expires_at,
+    accessExpiresAt,
+    refreshExpiresAt,
   };
 }
 
@@ -209,15 +224,35 @@ export function createAuthClient(baseUrl: string, options: AuthClientOptions = {
     return parseUser(expectOk(response));
   }
 
+  /** Exchanges a refresh token for a new access/refresh pair. */
+  async function refresh(refreshToken: string | null, signal?: AbortSignal): Promise<AuthSession> {
+    if (!refreshToken) throw new AuthError('missing_token', 'Sign in to continue.', 401);
+    const response = await sendJson(baseUrl, '/refresh', {
+      method: 'POST',
+      body: { refresh_token: refreshToken },
+      signal,
+      timeoutMs,
+    });
+    return parseSession(expectOk(response));
+  }
+
   /**
    * Best-effort server revocation. The caller clears local credential state
    * regardless of the result, because clearing local state is all this client
    * can guarantee when the network fails.
    */
-  async function logout(token: string | null): Promise<{ revoked: boolean }> {
-    if (!token) return { revoked: false };
+  async function logout(
+    token: string | null,
+    refreshToken?: string | null,
+  ): Promise<{ revoked: boolean }> {
+    if (!token && !refreshToken) return { revoked: false };
     try {
-      const response = await sendJson(baseUrl, '/logout', { method: 'POST', token, timeoutMs });
+      const response = await sendJson(baseUrl, '/logout', {
+        method: 'POST',
+        token,
+        body: refreshToken ? { refresh_token: refreshToken } : undefined,
+        timeoutMs,
+      });
       return { revoked: response.status >= 200 && response.status < 300 };
     } catch {
       return { revoked: false };
@@ -241,7 +276,7 @@ export function createAuthClient(baseUrl: string, options: AuthClientOptions = {
     })));
   }
 
-  return { register, login, getCurrentUser, logout, googleLogin, googleCallback };
+  return { register, login, getCurrentUser, refresh, logout, googleLogin, googleCallback };
 }
 
 export const authClient = createAuthClient(import.meta.env.VITE_API_BASE_URL ?? '');
