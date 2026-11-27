@@ -2,10 +2,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { BrandLogo } from '@/shared/ui/brand-logo';
+import { useTranslation } from '@/shared/i18n/i18n';
+import { LanguageSwitcher } from '@/shared/i18n/language-switcher';
 import { dropAdminQueries, useAdminLogoutMutation } from '../api/admin-queries';
 import { useAdminSessionStore } from '../model/admin-session-store';
 
 export function AdminShell() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -50,37 +53,38 @@ export function AdminShell() {
             <BrandLogo />
           </Link>
           <span className="rounded-full bg-lime/20 px-2.5 py-0.5 text-xs font-semibold text-lime">
-            Admin
+            {t('admin.badge')}
           </span>
         </div>
 
-        <nav aria-label="Admin navigation" className="space-y-6">
+        <nav aria-label={t('admin.navAria')} className="space-y-6">
           <div className="space-y-1">
             <p className="px-3 text-xs font-semibold uppercase tracking-widest text-forest-muted">
-              Workspace
+              {t('admin.workspace')}
             </p>
             <Link
               to="/admin/snakes"
               activeProps={{ 'aria-current': 'page', className: 'bg-on-forest/15 text-on-forest' }}
               className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-semibold text-forest-muted transition-colors hover:bg-on-forest/10 hover:text-on-forest"
             >
-              Banner
+              {t('admin.banner')}
             </Link>
             <Link
               to="/"
               className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium text-forest-muted transition-colors hover:bg-on-forest/10 hover:text-on-forest"
             >
-              Public homepage ↗
+              {t('admin.publicHome')}
             </Link>
           </div>
         </nav>
       </div>
 
       <div className="mt-8 space-y-3 border-t border-on-forest/15 pt-4">
+        <LanguageSwitcher className="text-on-forest" />
         {admin && (
           <div className="rounded-xl bg-on-forest/10 px-3 py-2.5">
             <p className="truncate text-sm font-medium text-on-forest">{admin.email}</p>
-            <p className="text-xs text-forest-muted">Role: {admin.role}</p>
+            <p className="text-xs text-forest-muted">{t('admin.role', { role: admin.role })}</p>
           </div>
         )}
         <button
@@ -89,7 +93,7 @@ export function AdminShell() {
           onClick={() => void handleSignOut()}
           className="min-h-11 w-full rounded-xl border border-on-forest/25 bg-transparent px-4 py-2 text-sm font-semibold text-on-forest transition-colors hover:bg-on-forest/10 disabled:opacity-60"
         >
-          {logoutMutation.isPending ? 'Signing out…' : 'Sign out'}
+          {logoutMutation.isPending ? t('nav.signingOut') : t('nav.signOut')}
         </button>
       </div>
     </div>
@@ -98,7 +102,7 @@ export function AdminShell() {
   return (
     <div className="flex min-h-svh flex-col bg-auth-canvas lg:flex-row">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:block focus:p-4">
-        Skip to content
+        {t('app.skipToContent')}
       </a>
 
       {/* Mobile top bar */}
@@ -108,7 +112,7 @@ export function AdminShell() {
             <BrandLogo />
           </Link>
           <span className="rounded-full bg-lime/20 px-2 py-0.5 text-xs font-semibold text-lime">
-            Admin
+            {t('admin.badge')}
           </span>
         </div>
         <button
@@ -118,7 +122,7 @@ export function AdminShell() {
           onClick={() => setMobileNavOpen((prev) => !prev)}
           className="min-h-11 rounded-xl border border-on-forest/25 px-3.5 py-2 text-sm font-semibold text-on-forest hover:bg-on-forest/10"
         >
-          {mobileNavOpen ? 'Close menu' : 'Menu'}
+          {mobileNavOpen ? t('admin.closeMenu') : t('admin.menu')}
         </button>
       </header>
 
@@ -147,11 +151,12 @@ export function AdminShell() {
           <div role="alert" className="border-b border-danger/30 bg-danger/5 px-6 py-3">
             <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 text-sm text-danger">
               <span>
-                Server session could not be revoked (
-                {logoutMutation.error instanceof Error
-                  ? logoutMutation.error.message
-                  : 'network error'}
-                ).
+                {t('admin.sessionRevokeFailed', {
+                  error:
+                    logoutMutation.error instanceof Error
+                      ? logoutMutation.error.message
+                      : t('admin.networkError'),
+                })}
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -159,14 +164,14 @@ export function AdminShell() {
                   onClick={() => void handleSignOut()}
                   className="rounded-lg border border-danger/40 bg-surface px-3 py-1 text-xs font-semibold text-danger hover:bg-danger/10"
                 >
-                  Retry sign out
+                  {t('admin.retrySignOut')}
                 </button>
                 <button
                   type="button"
                   onClick={handleClearLocalOnly}
                   className="rounded-lg px-3 py-1 text-xs font-medium text-muted hover:text-foreground"
                 >
-                  Clear local session only
+                  {t('admin.clearLocalSession')}
                 </button>
               </div>
             </div>

@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Button } from '@/shared/ui/button';
+import { translate, useTranslation, type Language } from '@/shared/i18n/i18n';
 import { AuthShell } from './auth-shell';
 import { isAuthError, type FieldErrors } from '../model/auth-types';
 
@@ -74,6 +75,7 @@ export function TextField({
 }
 
 export function PasswordField(props: Omit<FieldProps, 'type'>) {
+  const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
   return (
     <TextField
@@ -85,8 +87,8 @@ export function PasswordField(props: Omit<FieldProps, 'type'>) {
           disabled={props.disabled}
           onClick={() => setVisible((current) => !current)}
           className="inline-flex size-11 items-center justify-center rounded-lg text-muted transition-colors hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
-          aria-label={visible ? 'Hide password' : 'Show password'}
-          title={visible ? 'Hide password' : 'Show password'}
+          aria-label={visible ? t('auth.hidePassword') : t('auth.showPassword')}
+          title={visible ? t('auth.hidePassword') : t('auth.showPassword')}
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="size-5">
             {visible ? (
@@ -113,13 +115,14 @@ export function FormErrorSummary({
   errors: FieldErrors;
   formError: string | null;
 }) {
+  const { t } = useTranslation();
   const messages = [...Object.values(errors).filter((message): message is string => Boolean(message)), formError]
     .filter((message): message is string => Boolean(message));
   if (messages.length === 0) return null;
   return (
     <div role="alert" className="rounded-xl border border-danger/40 bg-danger/5 p-4">
       <p className="font-semibold text-danger">
-        {messages.length === 1 ? 'Unable to continue' : 'Please fix the following'}
+        {messages.length === 1 ? t('auth.errorOne') : t('auth.errorMany')}
       </p>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-danger">
         {messages.map((message) => (
@@ -149,16 +152,19 @@ export function AuthPage({
 }
 
 export function SubmitButton({ pending, children }: { pending: boolean; children: ReactNode }) {
+  const { t } = useTranslation();
   return (
     <Button type="submit" disabled={pending} className="w-full" aria-busy={pending}>
-      {pending ? 'Please wait…' : children}
+      {pending ? t('auth.pleaseWait') : children}
     </Button>
   );
 }
 
 /** Safe, human-readable message for any failure thrown by the auth layer. */
-export function authErrorMessage(error: unknown): string {
+export function authErrorMessage(error: unknown, language: Language = 'en'): string {
   if (isAuthError(error)) return error.message;
-  if (error instanceof Error && error.name === 'AbortError') return 'The request was cancelled.';
-  return 'Something went wrong. Please try again.';
+  if (error instanceof Error && error.name === 'AbortError') {
+    return translate(language, 'auth.cancelled');
+  }
+  return translate(language, 'auth.genericError');
 }

@@ -1,3 +1,4 @@
+import { translate, type Language } from '@/shared/i18n/i18n';
 import {
   MIN_PASSWORD_LENGTH,
   type FieldErrors,
@@ -6,11 +7,11 @@ import {
 } from './auth-types';
 
 /** Backend `_is_safe_identifier` requires "@" and a "." after it. */
-export function validateEmail(value: string): string | null {
+export function validateEmail(value: string, language: Language = 'en'): string | null {
   const email = value.trim();
-  if (!email) return 'Email is required.';
+  if (!email) return translate(language, 'validation.emailRequired');
   if (!email.includes('@') || !email.split('@')[1]?.includes('.')) {
-    return 'Enter a valid email address.';
+    return translate(language, 'validation.emailInvalid');
   }
   return null;
 }
@@ -19,37 +20,37 @@ export function validateEmail(value: string): string | null {
  * Login only requires a nonempty password: the backend enforces the minimum
  * length at registration, and existing accounts must not be blocked here.
  */
-export function validateLoginPassword(value: string): string | null {
-  return value ? null : 'Password is required.';
+export function validateLoginPassword(value: string, language: Language = 'en'): string | null {
+  return value ? null : translate(language, 'validation.passwordRequired');
 }
 
-export function validatePassword(value: string): string | null {
-  if (!value) return 'Password is required.';
+export function validatePassword(value: string, language: Language = 'en'): string | null {
+  if (!value) return translate(language, 'validation.passwordRequired');
   if (value.length < MIN_PASSWORD_LENGTH) {
-    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+    return translate(language, 'validation.passwordMin', { count: MIN_PASSWORD_LENGTH });
   }
   return null;
 }
 
-export function validateUsername(value: string): string | null {
-  return value.trim() ? null : 'Username is required.';
+export function validateUsername(value: string, language: Language = 'en'): string | null {
+  return value.trim() ? null : translate(language, 'validation.usernameRequired');
 }
 
-export function validateRegistration(input: RegisterInput): FieldErrors {
+export function validateRegistration(input: RegisterInput, language: Language = 'en'): FieldErrors {
   const errors: FieldErrors = {};
-  const email = validateEmail(input.email);
-  const password = validatePassword(input.password);
-  const username = validateUsername(input.username);
+  const email = validateEmail(input.email, language);
+  const password = validatePassword(input.password, language);
+  const username = validateUsername(input.username, language);
   if (email) errors.email = email;
   if (password) errors.password = password;
   if (username) errors.username = username;
   return errors;
 }
 
-export function validateLogin(input: LoginInput): FieldErrors {
+export function validateLogin(input: LoginInput, language: Language = 'en'): FieldErrors {
   const errors: FieldErrors = {};
-  const email = validateEmail(input.email);
-  const password = validateLoginPassword(input.password);
+  const email = validateEmail(input.email, language);
+  const password = validateLoginPassword(input.password, language);
   if (email) errors.email = email;
   if (password) errors.password = password;
   return errors;

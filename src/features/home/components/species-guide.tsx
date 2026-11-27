@@ -2,15 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { publicSpeciesQueryOptions, type PublicSpeciesCard } from '../api/species-api';
 import type { VenomFilter } from '@/features/admin/model/admin-types';
+import { useTranslation } from '@/shared/i18n/i18n';
 import { SpeciesDetailModal } from './species-detail-modal';
 
-const filters: { value: VenomFilter; label: string }[] = [
-  { value: 'all', label: 'All species' },
-  { value: 'venomous', label: 'Venomous' },
-  { value: 'non-venomous', label: 'Non-venomous' },
-];
-
 export function SpeciesGuide() {
+  const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<VenomFilter>('all');
   const [page, setPage] = useState(1);
@@ -26,6 +22,12 @@ export function SpeciesGuide() {
   const [interacting, setInteracting] = useState(false);
   const [inView, setInView] = useState(true);
   const closeDetail = useCallback(() => setActiveSnake(null), []);
+
+  const filters: { value: VenomFilter; label: string }[] = [
+    { value: 'all', label: t('species.filterAll') },
+    { value: 'venomous', label: t('species.filterVenomous') },
+    { value: 'non-venomous', label: t('species.filterNonVenomous') },
+  ];
 
   const speciesQuery = useQuery(
     publicSpeciesQueryOptions({ q: query, venomous: filter, page, perPage }),
@@ -132,29 +134,26 @@ export function SpeciesGuide() {
     <section id="species" className="home-section bg-auth-canvas" aria-labelledby="species-heading">
       <div className="home-container">
         <header className="max-w-2xl">
-          <p className="home-eyebrow text-primary">FIELD GUIDE / 01</p>
+          <p className="home-eyebrow text-primary">{t('species.eyebrow')}</p>
           <h2 id="species-heading" className="home-heading mt-4 text-forest">
-            Six snakes. A world to understand.
+            {t('species.title')}
           </h2>
           <p className="home-copy mt-5 text-muted">
-            Get to know the six labels our model recognizes, from powerful constrictors to
-            hood-spreading cobras. A little understanding begins with a respectful distance.
+            {t('species.intro')}
           </p>
         </header>
 
         <div className="mt-8 rounded-2xl border border-border/60 bg-surface p-5 text-sm leading-relaxed text-muted">
           <p>
-            <strong className="font-semibold text-foreground">Learn, don't identify by illustration.</strong>{' '}
-            All images are AI-generated illustrations, not a reliable identification reference.
-            Appearance alone cannot establish safety. Never handle a snake, even one described
-            as non-venomous. Snakebites require urgent medical care; do not wait for identification.
+            <strong className="font-semibold text-foreground">{t('species.disclaimerStrong')}</strong>{' '}
+            {t('species.disclaimerRest')}
           </p>
         </div>
 
         <div className="mt-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="w-full lg:max-w-sm">
             <label htmlFor="species-search" className="mb-2 block text-sm font-medium text-foreground">
-              Search by name
+              {t('species.searchLabel')}
             </label>
             <input
               ref={searchRef}
@@ -162,12 +161,12 @@ export function SpeciesGuide() {
               type="text"
               value={query}
               onChange={(event) => handleSearchChange(event.target.value)}
-              placeholder="Try a common or scientific name"
+              placeholder={t('species.searchPlaceholder')}
               aria-controls="species-results"
               className="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground placeholder:text-muted focus:border-primary"
             />
           </div>
-          <div role="group" aria-label="Filter by venom status" className="flex flex-wrap gap-2">
+          <div role="group" aria-label={t('species.filterAria')} className="flex flex-wrap gap-2">
             {filters.map((option) => (
               <button
                 key={option.value}
@@ -189,7 +188,7 @@ export function SpeciesGuide() {
 
         {speciesQuery.isPending ? (
           <div id="species-results" role="status" aria-live="polite" className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <p className="sr-only">Loading field guide entries…</p>
+            <p className="sr-only">{t('species.loading')}</p>
             {[0, 1, 2, 3, 4, 5].map((slot) => (
               <div
                 key={slot}
@@ -210,18 +209,18 @@ export function SpeciesGuide() {
             role="alert"
             className="mt-8 rounded-2xl border border-danger/30 bg-surface px-6 py-12 text-center"
           >
-            <h3 className="text-xl font-semibold text-forest">Unable to load field guide entries.</h3>
+            <h3 className="text-xl font-semibold text-forest">{t('species.loadErrorTitle')}</h3>
             <p className="mt-2 text-sm text-muted">
               {speciesQuery.error instanceof Error
                 ? speciesQuery.error.message
-                : 'Please check your connection and try again.'}
+                : t('species.loadErrorFallback')}
             </p>
             <button
               type="button"
               onClick={() => void speciesQuery.refetch()}
               className="home-button home-button-secondary mt-6 min-h-11"
             >
-              Try again
+              {t('app.tryAgain')}
             </button>
           </div>
         ) : cards.length === 0 ? (
@@ -231,17 +230,17 @@ export function SpeciesGuide() {
           >
             <h3 className="text-xl font-semibold text-forest">
               {total === 0 && !query && filter === 'all'
-                ? 'No field guide entries published yet.'
-                : 'No snakes match your search.'}
+                ? t('species.emptyNoneTitle')
+                : t('species.emptySearchTitle')}
             </h3>
             <p className="mt-2 text-sm text-muted">
               {total === 0 && !query && filter === 'all'
-                ? 'Species guide cards will appear here once they are added.'
-                : 'Try another name or explore all six entries.'}
+                ? t('species.emptyNoneText')
+                : t('species.emptySearchText')}
             </p>
             {(query || filter !== 'all') && (
               <button type="button" onClick={resetFilters} className="home-button home-button-secondary mt-6 min-h-11">
-                Reset filters
+                {t('species.resetFilters')}
               </button>
             )}
           </div>
@@ -250,8 +249,8 @@ export function SpeciesGuide() {
             <div className="my-6 flex flex-wrap items-end justify-between gap-4">
               <div className="space-y-2">
                 <p role="status" aria-live="polite" aria-atomic="true" className="text-sm text-muted">
-                  Showing {cards.length} of {total} field guide entries
-                  {speciesQuery.isFetching ? ' · Updating…' : ''}
+                  {t('species.showing', { shown: cards.length, total })}
+                  {speciesQuery.isFetching ? ` · ${t('species.updating')}` : ''}
                 </p>
                 <div
                   aria-hidden="true"
@@ -270,7 +269,7 @@ export function SpeciesGuide() {
                   type="button"
                   onClick={() => setAutoRotate((value) => !value)}
                   aria-pressed={autoRotate}
-                  aria-label={autoRotate ? 'Pause automatic carousel rotation' : 'Resume automatic carousel rotation'}
+                  aria-label={autoRotate ? t('species.pause') : t('species.resume')}
                   className="inline-flex size-12 items-center justify-center rounded-full border border-white/70 bg-white/55 text-forest shadow-sm backdrop-blur-md transition-colors hover:bg-white/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-auth-canvas"
                 >
                   {autoRotate ? (
@@ -289,7 +288,7 @@ export function SpeciesGuide() {
                   onClick={() => scrollCarousel(-1)}
                   disabled={!canScrollPrev}
                   aria-controls="species-results"
-                  aria-label="Scroll to previous snake cards"
+                  aria-label={t('species.prevCards')}
                   className="inline-flex size-12 items-center justify-center rounded-full border border-white/70 bg-white/55 text-forest shadow-sm backdrop-blur-md transition-colors hover:bg-white/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-auth-canvas disabled:bg-white/25 disabled:text-muted disabled:opacity-70"
                 >
                   <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -301,7 +300,7 @@ export function SpeciesGuide() {
                   onClick={() => scrollCarousel(1)}
                   disabled={!canScrollNext}
                   aria-controls="species-results"
-                  aria-label="Scroll to next snake cards"
+                  aria-label={t('species.nextCards')}
                   className="inline-flex size-12 items-center justify-center rounded-full border border-white/70 bg-white/55 text-forest shadow-sm backdrop-blur-md transition-colors hover:bg-white/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-auth-canvas disabled:bg-white/25 disabled:text-muted disabled:opacity-70"
                 >
                   <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -313,7 +312,7 @@ export function SpeciesGuide() {
 
             <div
               ref={stageRef}
-              className="relative"
+              className="relative overflow-x-clip"
               onMouseEnter={() => setInteracting(true)}
               onMouseLeave={() => setInteracting(false)}
               onFocus={() => setInteracting(true)}
@@ -329,7 +328,7 @@ export function SpeciesGuide() {
               role="region"
               tabIndex={0}
               aria-roledescription="carousel"
-              aria-label="Snake field guide cards"
+              aria-label={t('species.carouselLabel')}
               className="home-carousel-track relative z-10 -mx-1 px-1"
             >
               {cards.map((snake, index) => (
@@ -338,14 +337,14 @@ export function SpeciesGuide() {
                   data-slide
                   role="group"
                   aria-roledescription="slide"
-                  aria-label={`${index + 1} of ${cards.length}: ${snake.commonName}`}
+                  aria-label={t('species.slideLabel', { index: index + 1, total: cards.length, name: snake.commonName })}
                   className="home-carousel-slide group min-w-0 will-change-transform"
                 >
                   <div className="flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-white/60 bg-white/45 p-2 shadow-[0_24px_50px_-32px_rgba(16,52,45,0.55)] backdrop-blur-xl transition duration-300 ease-out group-hover:-translate-y-1 group-hover:border-white/90 group-hover:bg-white/60 group-hover:shadow-[0_28px_60px_-28px_rgba(16,52,45,0.45)]">
                     <div className="relative overflow-hidden rounded-[1.4rem]">
                       <div
                         role="img"
-                        aria-label={`Illustration of ${snake.commonName}; not an identification reference`}
+                        aria-label={t('species.artAlt', { name: snake.commonName })}
                         data-art={snake.artIndex}
                         className="home-species-art aspect-square w-full transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                       />
@@ -362,10 +361,10 @@ export function SpeciesGuide() {
                         type="button"
                         onClick={() => setActiveSnake(snake)}
                         aria-haspopup="dialog"
-                        aria-label={`View details for ${snake.commonName}`}
+                        aria-label={t('species.viewDetails', { name: snake.commonName })}
                         className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
                       >
-                        View detail
+                        {t('species.viewDetail')}
                         <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5">
                           →
                         </span>
@@ -379,7 +378,7 @@ export function SpeciesGuide() {
 
             {totalPages > 1 && (
               <nav
-                aria-label="Field guide pagination"
+                aria-label={t('species.pagination')}
                 className="mt-8 flex flex-wrap items-center justify-center gap-2"
               >
                 <button
@@ -388,7 +387,7 @@ export function SpeciesGuide() {
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   className="min-h-11 rounded-full border border-border bg-surface px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-45"
                 >
-                  Previous
+                  {t('species.previous')}
                 </button>
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNumber) => (
                   <button
@@ -411,7 +410,7 @@ export function SpeciesGuide() {
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                   className="min-h-11 rounded-full border border-border bg-surface px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-45"
                 >
-                  Next
+                  {t('species.next')}
                 </button>
               </nav>
             )}

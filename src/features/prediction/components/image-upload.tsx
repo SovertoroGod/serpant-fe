@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type DragEvent } from 'react';
+import { useTranslation } from '@/shared/i18n/i18n';
 
 interface ImageUploadProps {
   file: File | null;
@@ -9,6 +10,7 @@ interface ImageUploadProps {
 }
 
 export function ImageUpload({ file, previewUrl, disabled = false, onSelect, onClear }: ImageUploadProps) {
+  const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
   const hintId = useId();
@@ -44,7 +46,7 @@ export function ImageUpload({ file, previewUrl, disabled = false, onSelect, onCl
         <div className="overflow-hidden rounded-2xl border border-border bg-surface">
           <img
             src={previewUrl}
-            alt={`Preview of the selected photo: ${file.name}`}
+            alt={t('upload.previewAlt', { name: file.name })}
             className="max-h-[24rem] w-full bg-accent/50 object-contain"
           />
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-5 py-4">
@@ -56,7 +58,7 @@ export function ImageUpload({ file, previewUrl, disabled = false, onSelect, onCl
                 disabled={disabled}
                 className="min-h-11 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-50"
               >
-                Replace photo
+                {t('upload.replace')}
               </button>
               <button
                 type="button"
@@ -64,7 +66,7 @@ export function ImageUpload({ file, previewUrl, disabled = false, onSelect, onCl
                 disabled={disabled}
                 className="min-h-11 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-muted transition-colors hover:bg-accent disabled:opacity-50"
               >
-                Remove
+                {t('upload.remove')}
               </button>
             </div>
           </div>
@@ -96,11 +98,10 @@ export function ImageUpload({ file, previewUrl, disabled = false, onSelect, onCl
             <path d="m5 18 5-4 3 2.5 3-2.5 3 3" />
           </svg>
           <p className="mt-4 text-base font-semibold text-forest">
-            Drop a snake photo here, or choose a file
+            {t('upload.dropTitle')}
           </p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted">
-            One JPEG or PNG photo, up to 7 MiB. Observe from a distance — never approach or handle a
-            snake to take a photo.
+            {t('upload.dropText')}
           </p>
           <label
             htmlFor={inputId}
@@ -109,14 +110,13 @@ export function ImageUpload({ file, previewUrl, disabled = false, onSelect, onCl
               disabled ? 'pointer-events-none opacity-50' : 'cursor-pointer'
             }`}
           >
-            Choose photo
+            {t('upload.choose')}
           </label>
         </div>
       )}
 
       <p id={hintId} className="text-xs leading-relaxed text-muted">
-        The photo is sent to the prediction API for this request only. It is not saved to your
-        account, and it is not added to the training dataset.
+        {t('upload.privacy')}
       </p>
     </div>
   );

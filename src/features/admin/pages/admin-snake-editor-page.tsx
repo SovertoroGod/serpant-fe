@@ -2,6 +2,9 @@ import { Link, useBlocker, useNavigate, useParams } from '@tanstack/react-router
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { isSpeciesLabel, SPECIES_META_BY_LABEL } from '@/features/home/data/species';
 import { Button } from '@/shared/ui/button';
+import { useTranslation } from '@/shared/i18n/i18n';
+import type { MessageKey } from '@/shared/i18n/messages/en';
+import type { TranslationParams } from '@/shared/i18n/i18n';
 import { useAdminSpeciesCardsQuery, useUpdateSpeciesCardMutation } from '../api/admin-queries';
 import {
   CARD_FIELD_LIMITS,
@@ -10,6 +13,7 @@ import {
 } from '../model/admin-types';
 
 type FieldErrors = Partial<Record<keyof SpeciesCardContent, string>>;
+type Translator = (key: MessageKey, params?: TranslationParams) => string;
 
 const EMPTY_CONTENT: SpeciesCardContent = {
   commonName: '',
@@ -19,28 +23,30 @@ const EMPTY_CONTENT: SpeciesCardContent = {
   coexistence: '',
 };
 
-function validateContent(values: SpeciesCardContent): FieldErrors {
+function validateContent(values: SpeciesCardContent, t: Translator): FieldErrors {
   const errors: FieldErrors = {};
-  const checks: { key: keyof SpeciesCardContent; label: string; max: number }[] = [
-    { key: 'commonName', label: 'Common name', max: CARD_FIELD_LIMITS.commonName },
-    { key: 'scientificName', label: 'Scientific name', max: CARD_FIELD_LIMITS.scientificName },
-    { key: 'description', label: 'Description', max: CARD_FIELD_LIMITS.description },
-    { key: 'habitat', label: 'Habitat', max: CARD_FIELD_LIMITS.habitat },
-    { key: 'coexistence', label: 'Safe coexistence guidance', max: CARD_FIELD_LIMITS.coexistence },
+  const checks: { key: keyof SpeciesCardContent; labelKey: MessageKey; max: number }[] = [
+    { key: 'commonName', labelKey: 'admin.editor.fieldCommon', max: CARD_FIELD_LIMITS.commonName },
+    { key: 'scientificName', labelKey: 'admin.editor.fieldScientific', max: CARD_FIELD_LIMITS.scientificName },
+    { key: 'description', labelKey: 'admin.editor.fieldDescription', max: CARD_FIELD_LIMITS.description },
+    { key: 'habitat', labelKey: 'admin.editor.fieldHabitat', max: CARD_FIELD_LIMITS.habitat },
+    { key: 'coexistence', labelKey: 'admin.editor.fieldCoexistence', max: CARD_FIELD_LIMITS.coexistence },
   ];
 
-  for (const { key, label, max } of checks) {
+  for (const { key, labelKey, max } of checks) {
+    const label = t(labelKey);
     const trimmed = values[key].trim();
     if (!trimmed) {
-      errors[key] = `${label} is required.`;
+      errors[key] = t('admin.editor.required', { label });
     } else if (trimmed.length > max) {
-      errors[key] = `${label} must be at most ${max} characters.`;
+      errors[key] = t('admin.editor.maxLength', { label, max });
     }
   }
   return errors;
 }
 
 function EditorForm({ slot }: { slot: AdminSpeciesSlot }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const meta = SPECIES_META_BY_LABEL[slot.label];
   const updateMutation = useUpdateSpeciesCardMutation(slot.label);
@@ -79,7 +85,7 @@ function EditorForm({ slot }: { slot: AdminSpeciesSlot }) {
   useBlocker({
     shouldBlockFn: () => {
       if (!isDirty || bypassBlockerRef.current) return false;
-      return !window.confirm('You have unsaved changes. Leave without saving?');
+      return !window.confirm(t('admin.editor.unsaved'));
     },
   });
 
@@ -104,7 +110,7 @@ function EditorForm({ slot }: { slot: AdminSpeciesSlot }) {
     setSubmitError(null);
     setSaveSuccess(false);
 
-    const errors = validateContent(values);
+    const errors = validateContent(values, t);
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       focusFirstError(errors);
@@ -125,7 +131,7 @@ function EditorForm({ slot }: { slot: AdminSpeciesSlot }) {
       setFieldErrors({});
       setSaveSuccess(true);
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'Unable to save changes.');
+      setSubmitError(error instanceof Error ? error.message : t('admin.editor.saveFailed'));
     }
   }
 
@@ -139,26 +145,28 @@ function EditorForm({ slot }: { slot: AdminSpeciesSlot }) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <Link to="/admin/snakes" className="text-sm font-medium text-primary hover:underline">
-            ← Back to six species slots
+            {t('admin.editor.back')}
           </Link>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-forest">
-            {slot.content ? `Edit ${slot.content.commonName}` : `Add content for ${slot.label}`}
+            {slot.content
+              ? t('admin.editor.editTitle', { name: slot.content.commonName })
+              : t('admin.editor.addTitle', { label: slot.label })}
           </h1>
         </div>
       </div>
 
-      <section aria-label="Read-only canonical metadata" className="rounded-2xl border border-border bg-surface p-6">
+      <section aria-label={t('admin.editor.metaAria')} className="rounded-2xl border border-border bg-surface p-6">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
           <div
             role="img"
-            aria-label={`Fixed illustration for ${slot.label}`}
+            aria-label={t('admin.editor.illustrationAlt', { label: slot.label })}
             data-art={slot.artIndex}
             className="home-species-art h-36 w-full shrink-0 rounded-xl sm:w-52"
           />
           <div className="space-y-2 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-forest">
-                Slot {String(slot.artIndex + 1).padStart(2, '0')}
+                {t('admin.snakes.slotShort', { number: String(slot.artIndex + 1).padStart(2, '0') })}
               </span>
               <span className="rounded-full border border-border px-3 py-1 font-mono text-xs text-foreground">
                 {slot.label}
@@ -168,15 +176,15 @@ function EditorForm({ slot }: { slot: AdminSpeciesSlot }) {
                   slot.venomous ? 'bg-danger/10 text-danger' : 'bg-primary/10 text-primary'
                 }`}
               >
-                {slot.venomous ? 'Venomous' : 'Non-venomous'}
+                {slot.venomous ? t('species.filterVenomous') : t('species.filterNonVenomous')}
               </span>
             </div>
             <p className="text-muted">
-              Canonical label, display order, venom classification, and illustration are read-only.
+              {t('admin.editor.canonical')}
             </p>
             {meta.caveat && (
               <p className="rounded-lg bg-accent/60 px-3 py-2 text-xs text-foreground">
-                <strong>Read-only caveat:</strong> {meta.caveat}
+                {t('admin.editor.caveat', { caveat: meta.caveat })}
               </p>
             )}
           </div>
@@ -185,7 +193,7 @@ function EditorForm({ slot }: { slot: AdminSpeciesSlot }) {
 
       {saveSuccess && (
         <div role="status" className="rounded-xl border border-primary/30 bg-primary/10 p-4 text-sm font-medium text-forest">
-          Saved changes to <span className="font-mono">{slot.label}</span>. The public homepage field guide will display this content.
+          {t('admin.editor.savedBefore')} <span className="font-mono">{slot.label}</span>{t('admin.editor.savedAfter')}
         </div>
       )}
 
@@ -200,7 +208,7 @@ function EditorForm({ slot }: { slot: AdminSpeciesSlot }) {
           <div>
             <div className="mb-1.5 flex items-baseline justify-between gap-2">
               <label htmlFor="field-common-name" className="text-sm font-medium text-foreground">
-                Common name
+                {t('admin.editor.fieldCommon')}
               </label>
               <span className="text-xs text-muted">
                 {values.commonName.trim().length}/{CARD_FIELD_LIMITS.commonName}
@@ -227,7 +235,7 @@ function EditorForm({ slot }: { slot: AdminSpeciesSlot }) {
           <div>
             <div className="mb-1.5 flex items-baseline justify-between gap-2">
               <label htmlFor="field-scientific-name" className="text-sm font-medium text-foreground">
-                Scientific display name
+                {t('admin.editor.fieldScientific')}
               </label>
               <span className="text-xs text-muted">
                 {values.scientificName.trim().length}/{CARD_FIELD_LIMITS.scientificName}
@@ -255,7 +263,7 @@ function EditorForm({ slot }: { slot: AdminSpeciesSlot }) {
         <div>
           <div className="mb-1.5 flex items-baseline justify-between gap-2">
             <label htmlFor="field-description" className="text-sm font-medium text-foreground">
-              Description
+              {t('admin.editor.fieldDescription')}
             </label>
             <span className="text-xs text-muted">
               {values.description.trim().length}/{CARD_FIELD_LIMITS.description}
@@ -282,7 +290,7 @@ function EditorForm({ slot }: { slot: AdminSpeciesSlot }) {
         <div>
           <div className="mb-1.5 flex items-baseline justify-between gap-2">
             <label htmlFor="field-habitat" className="text-sm font-medium text-foreground">
-              Habitat
+              {t('admin.editor.fieldHabitat')}
             </label>
             <span className="text-xs text-muted">
               {values.habitat.trim().length}/{CARD_FIELD_LIMITS.habitat}
@@ -309,7 +317,7 @@ function EditorForm({ slot }: { slot: AdminSpeciesSlot }) {
         <div>
           <div className="mb-1.5 flex items-baseline justify-between gap-2">
             <label htmlFor="field-coexistence" className="text-sm font-medium text-foreground">
-              Safe coexistence guidance
+              {t('admin.editor.fieldCoexistence')}
             </label>
             <span className="text-xs text-muted">
               {values.coexistence.trim().length}/{CARD_FIELD_LIMITS.coexistence}
@@ -340,10 +348,10 @@ function EditorForm({ slot }: { slot: AdminSpeciesSlot }) {
             onClick={handleCancel}
             className="min-h-11 rounded-xl border border-border bg-surface px-5 py-2.5 text-sm font-semibold text-foreground hover:bg-accent disabled:opacity-60"
           >
-            Cancel
+            {t('admin.editor.cancel')}
           </button>
           <Button type="submit" disabled={updateMutation.isPending}>
-            {updateMutation.isPending ? 'Saving…' : 'Save changes'}
+            {updateMutation.isPending ? t('admin.editor.saving') : t('admin.editor.save')}
           </Button>
         </div>
       </form>
@@ -352,18 +360,19 @@ function EditorForm({ slot }: { slot: AdminSpeciesSlot }) {
 }
 
 export function AdminSnakeEditorPage() {
+  const { t } = useTranslation();
   const { label } = useParams({ strict: false }) as { label?: string };
   const cardsQuery = useAdminSpeciesCardsQuery();
 
   if (!isSpeciesLabel(label)) {
     return (
       <div role="alert" className="space-y-4 rounded-2xl border border-border bg-surface p-8">
-        <h1 className="text-2xl font-semibold text-forest">Unsupported species slot</h1>
+        <h1 className="text-2xl font-semibold text-forest">{t('admin.editor.unsupportedTitle')}</h1>
         <p className="text-sm text-muted">
-          Only the six canonical model species slots can be edited in this stage.
+          {t('admin.editor.unsupportedText')}
         </p>
         <Link to="/admin/snakes" className="inline-block text-sm font-semibold text-primary underline">
-          Return to six species slots
+          {t('admin.editor.return')}
         </Link>
       </div>
     );
@@ -372,7 +381,7 @@ export function AdminSnakeEditorPage() {
   if (cardsQuery.isPending) {
     return (
       <div role="status" className="rounded-2xl border border-border bg-surface p-8 text-sm text-muted">
-        Loading species card…
+        {t('admin.editor.loading')}
       </div>
     );
   }
@@ -380,16 +389,16 @@ export function AdminSnakeEditorPage() {
   if (cardsQuery.isError) {
     return (
       <div role="alert" className="space-y-4 rounded-2xl border border-danger/30 bg-surface p-8">
-        <h1 className="text-xl font-semibold text-forest">Unable to load species card</h1>
+        <h1 className="text-xl font-semibold text-forest">{t('admin.editor.loadErrorTitle')}</h1>
         <p className="text-sm text-muted">
-          {cardsQuery.error instanceof Error ? cardsQuery.error.message : 'Please try again.'}
+          {cardsQuery.error instanceof Error ? cardsQuery.error.message : t('admin.editor.pleaseTryAgain')}
         </p>
         <button
           type="button"
           onClick={() => void cardsQuery.refetch()}
           className="min-h-11 rounded-xl border border-border px-4 py-2 text-sm font-semibold text-primary hover:bg-accent"
         >
-          Try again
+          {t('app.tryAgain')}
         </button>
       </div>
     );
@@ -399,9 +408,9 @@ export function AdminSnakeEditorPage() {
   if (!slot) {
     return (
       <div role="alert" className="space-y-4 rounded-2xl border border-border bg-surface p-8">
-        <h1 className="text-2xl font-semibold text-forest">Species slot not found</h1>
+        <h1 className="text-2xl font-semibold text-forest">{t('admin.editor.notFound')}</h1>
         <Link to="/admin/snakes" className="inline-block text-sm font-semibold text-primary underline">
-          Return to six species slots
+          {t('admin.editor.return')}
         </Link>
       </div>
     );

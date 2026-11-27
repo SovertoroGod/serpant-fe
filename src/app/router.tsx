@@ -22,6 +22,8 @@ import { safeAdminRedirectPath } from '@/features/admin/model/admin-types';
 import { AdminLoginPage } from '@/features/admin/pages/admin-login-page';
 import { AdminSnakeEditorPage } from '@/features/admin/pages/admin-snake-editor-page';
 import { AdminSnakesPage } from '@/features/admin/pages/admin-snakes-page';
+import { useTranslation } from '@/shared/i18n/i18n';
+import { LanguageSwitcher } from '@/shared/i18n/language-switcher';
 
 async function requireAuthenticated() {
   if (useSessionStore.getState().status === 'checking') await waitForSessionSettled();
@@ -62,11 +64,12 @@ async function requireAdminGuest() {
 function RootLayout() {
   const authenticated = useSessionStore((state) => state.status === 'authenticated');
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const { t } = useTranslation();
   if (pathname === '/') return <Outlet />;
   if (['/login', '/register', '/oauth/google/callback', '/admin/login'].includes(pathname)) {
     return (
       <>
-        <a href="#main-content" className="sr-only focus:not-sr-only focus:block focus:p-4">Skip to content</a>
+        <a href="#main-content" className="sr-only focus:not-sr-only focus:block focus:p-4">{t('app.skipToContent')}</a>
         <main id="main-content" className="auth-canvas"><Outlet /></main>
       </>
     );
@@ -76,34 +79,55 @@ function RootLayout() {
   }
   return (
     <>
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:block focus:p-4">Skip to content</a>
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:block focus:p-4">{t('app.skipToContent')}</a>
       <header className="border-b border-border bg-surface">
-        <nav aria-label="Main navigation" className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-4">
-          <Link to="/" className="text-xl font-bold tracking-tight text-primary">Serpent Snap</Link>
+        <nav aria-label={t('app.navAria')} className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-4">
+          <Link to="/" className="text-xl font-bold tracking-tight text-primary">{t('app.brand')}</Link>
           <div className="flex flex-wrap items-center gap-1">
-            <Link to="/" activeProps={{ 'aria-current': 'page' }} className="min-h-11 content-center rounded-lg px-3 text-sm font-semibold text-primary">Overview</Link>
-            <Link to="/identify" activeProps={{ 'aria-current': 'page' }} className="min-h-11 content-center rounded-lg px-3 text-sm font-semibold text-primary">Identify</Link>
+            <Link to="/" activeProps={{ 'aria-current': 'page' }} className="min-h-11 content-center rounded-lg px-3 text-sm font-semibold text-primary">{t('nav.overview')}</Link>
+            <Link to="/identify" activeProps={{ 'aria-current': 'page' }} className="min-h-11 content-center rounded-lg px-3 text-sm font-semibold text-primary">{t('nav.identify')}</Link>
             {authenticated ? (
-              <Link to="/account" activeProps={{ 'aria-current': 'page' }} className="min-h-11 content-center rounded-lg px-3 text-sm font-semibold text-primary">Account</Link>
+              <Link to="/account" activeProps={{ 'aria-current': 'page' }} className="min-h-11 content-center rounded-lg px-3 text-sm font-semibold text-primary">{t('nav.account')}</Link>
             ) : (
               <>
-                <Link to="/login" activeProps={{ 'aria-current': 'page' }} className="min-h-11 content-center rounded-lg px-3 text-sm font-semibold text-primary">Sign in</Link>
-                <Link to="/register" activeProps={{ 'aria-current': 'page' }} className="min-h-11 content-center rounded-lg px-3 text-sm font-semibold text-primary">Create account</Link>
+                <Link to="/login" activeProps={{ 'aria-current': 'page' }} className="min-h-11 content-center rounded-lg px-3 text-sm font-semibold text-primary">{t('nav.signIn')}</Link>
+                <Link to="/register" activeProps={{ 'aria-current': 'page' }} className="min-h-11 content-center rounded-lg px-3 text-sm font-semibold text-primary">{t('nav.createAccount')}</Link>
               </>
             )}
+            <LanguageSwitcher className="ml-1" />
           </div>
         </nav>
       </header>
       <main id="main-content" className="mx-auto max-w-5xl px-6 py-12 sm:py-16"><Outlet /></main>
-      <footer className="mx-auto max-w-5xl px-6 pb-8 text-sm text-muted">Informational tools, not a substitute for expert snake identification.</footer>
+      <footer className="mx-auto max-w-5xl px-6 pb-8 text-sm text-muted">{t('app.footerDisclaimer')}</footer>
     </>
+  );
+}
+
+function NotFoundComponent() {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-4">
+      <h1 className="text-3xl font-semibold">{t('app.notFoundTitle')}</h1>
+      <Link to="/" className="text-primary underline">{t('app.notFoundLink')}</Link>
+    </div>
+  );
+}
+
+function RootErrorComponent({ reset }: { reset: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div role="alert" className="space-y-4">
+      <h1 className="text-2xl font-semibold">{t('app.errorTitle')}</h1>
+      <button type="button" onClick={reset} className="min-h-11 text-primary underline">{t('app.tryAgain')}</button>
+    </div>
   );
 }
 
 const rootRoute = createRootRoute({
   component: RootLayout,
-  notFoundComponent: () => <div className="space-y-4"><h1 className="text-3xl font-semibold">Page not found</h1><Link to="/" className="text-primary underline">Return to overview</Link></div>,
-  errorComponent: ({ reset }) => <div role="alert" className="space-y-4"><h1 className="text-2xl font-semibold">Unable to display this page</h1><button type="button" onClick={reset} className="min-h-11 text-primary underline">Try again</button></div>,
+  notFoundComponent: NotFoundComponent,
+  errorComponent: RootErrorComponent,
 });
 
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage });

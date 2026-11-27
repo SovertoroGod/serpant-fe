@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { useSessionStore } from '@/features/auth/model/session-store';
+import { historyKeys } from '@/features/history/api/history-queries';
+import { useTranslation } from '@/shared/i18n/i18n';
 import { ImageUpload } from '../components/image-upload';
 import { PredictionResultPanel } from '../components/prediction-result';
 import { predictImage } from '../api/prediction-client';
@@ -15,15 +19,27 @@ interface RunInput {
 }
 
 export function IdentifyPage() {
+  const { t, language } = useTranslation();
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const previewRef = useRef<string | null>(null);
   const activeController = useRef<AbortController | null>(null);
+  const queryClient = useQueryClient();
+  const authenticated = useSessionStore((state) => state.status === 'authenticated');
 
   const mutation = useMutation<PredictionResult, unknown, RunInput>({
     mutationFn: ({ file: selected, controller }) =>
-      predictImage(selected, { filename: selected.name, signal: controller.signal }),
+      predictImage(selected, {
+        filename: selected.name,
+        signal: controller.signal,
+        token: useSessionStore.getState().token,
+      }),
+    onSuccess: (data) => {
+      if (data.historyId) {
+        void queryClient.invalidateQueries({ queryKey: historyKeys.all });
+      }
+    },
     retry: 0,
   });
 
@@ -43,7 +59,7 @@ export function IdentifyPage() {
   }
 
   function handleSelect(selected: File) {
-    const message = validateImageFile(selected);
+    const message = validateImageFile(selected, language);
     if (message) {
       setSelectionError(message);
       return;
@@ -74,7 +90,7 @@ export function IdentifyPage() {
   const errorMessage = mutation.isError
     ? isPredictionError(mutation.error)
       ? mutation.error.message
-      : 'The prediction could not be completed. Try again in a moment.'
+      : t('identify.errorFallback')
     : null;
   const result = mutation.data;
 
@@ -82,23 +98,20 @@ export function IdentifyPage() {
     <div className="space-y-10">
       <header className="space-y-4">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-          Photo identification
+          {t('identify.eyebrow')}
         </p>
         <h1 className="max-w-2xl text-3xl font-semibold tracking-tight text-forest sm:text-4xl">
-          Identify a snake from a photo
+          {t('identify.title')}
         </h1>
         <p className="max-w-2xl text-base leading-relaxed text-muted">
-          Upload one clear photo and the trained model will suggest one of its six categories — or
-          tell you when it cannot decide. Treat every answer as a hint, never as a verified
-          identification.
+          {t('identify.intro')}
         </p>
       </header>
 
       <div className="rounded-2xl border border-warning-ink/30 bg-warning-surface p-5 text-sm leading-relaxed text-warning-ink">
-        <p className="font-semibold">Informational only.</p>
+        <p className="font-semibold">{t('identify.infoStrong')}</p>
         <p className="mt-1">
-          Do not approach or handle a snake based on this result. If a bite is suspected, seek
-          urgent medical care; do not wait for identification.
+          {t('identify.infoText')}
         </p>
       </div>
 
@@ -125,12 +138,12 @@ export function IdentifyPage() {
               disabled={!file || mutation.isPending}
               className="inline-flex min-h-12 items-center justify-center rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {mutation.isPending ? 'Identifying…' : 'Identify image'}
+              {mutation.isPending ? t('identify.identifying') : t('identify.identifyButton')}
             </button>
             <p aria-live="polite" className="text-sm text-muted">
               {mutation.isPending
-                ? 'Running the model. This can take a few seconds.'
-                : 'Nothing is uploaded until you press Identify image.'}
+                ? t('identify.pendingNote')
+                : t('identify.idleNote')}
             </p>
           </div>
 
@@ -139,41 +152,56 @@ export function IdentifyPage() {
               role="alert"
               className="rounded-2xl border border-warning-ink/30 bg-warning-surface p-5 text-sm leading-relaxed text-warning-ink"
             >
-              <p className="font-semibold">The photo could not be identified.</p>
+              <p className="font-semibold">{t('identify.errorTitle')}</p>
               <p className="mt-1">{errorMessage}</p>
               <p className="mt-2 text-xs">
-                Your photo is still selected, so you can retry without choosing it again.
+                {t('identify.errorKeep')}
               </p>
             </div>
           ) : null}
 
           {result ? (
-            <PredictionResultPanel result={result} onReset={handleClear} />
+            <>
+              <PredictionResultPanel result={result} onReset={handleClear} />
+              {authenticated ? (
+                result.historyId ? (
+                  <p role="status" className="rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm text-forest">
+                    {t('identify.saved')}{' '}
+                    <Link to="/account" className="font-semibold underline underline-offset-4">
+                      {t('identify.viewHistory')}
+                    </Link>
+                  </p>
+                ) : (
+                  <p role="alert" className="rounded-2xl border border-warning-ink/30 bg-warning-surface p-4 text-sm text-warning-ink">
+                    {t('identify.saveFailed')}
+                  </p>
+                )
+              ) : null}
+            </>
           ) : null}
         </div>
 
         <aside className="space-y-6 text-sm leading-relaxed text-muted">
           <section className="rounded-2xl border border-border bg-surface p-6">
-            <h2 className="text-base font-semibold text-forest">What the model does</h2>
+            <h2 className="text-base font-semibold text-forest">{t('identify.modelTitle')}</h2>
             <ul className="mt-3 space-y-2">
-              <li>Recognizes six categories plus an unknown class.</li>
-              <li>Rejects photos it is not confident about instead of guessing.</li>
-              <li>Reports a model score, which is not a probability of being correct.</li>
+              <li>{t('identify.model1')}</li>
+              <li>{t('identify.model2')}</li>
+              <li>{t('identify.model3')}</li>
             </ul>
           </section>
           <section className="rounded-2xl border border-border bg-surface p-6">
-            <h2 className="text-base font-semibold text-forest">What it cannot do</h2>
+            <h2 className="text-base font-semibold text-forest">{t('identify.cannotTitle')}</h2>
             <ul className="mt-3 space-y-2">
-              <li>Confirm an exact species or whether a snake is venomous.</li>
-              <li>Tell you that a snake is safe to approach or handle.</li>
-              <li>Replace an expert or a qualified rescuer.</li>
+              <li>{t('identify.cannot1')}</li>
+              <li>{t('identify.cannot2')}</li>
+              <li>{t('identify.cannot3')}</li>
             </ul>
           </section>
           <section className="rounded-2xl border border-border bg-accent/40 p-6">
-            <h2 className="text-base font-semibold text-forest">A better photo</h2>
+            <h2 className="text-base font-semibold text-forest">{t('identify.betterPhotoTitle')}</h2>
             <p className="mt-2">
-              Shoot from a safe distance with the whole snake in frame and steady light. Never move
-              closer, touch, or corner a snake to improve a photo.
+              {t('identify.betterPhotoText')}
             </p>
           </section>
         </aside>

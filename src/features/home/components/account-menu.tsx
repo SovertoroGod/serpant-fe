@@ -2,11 +2,13 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useLogoutMutation } from '@/features/auth/api/auth-queries';
 import { useSessionStore } from '@/features/auth/model/session-store';
+import { useTranslation } from '@/shared/i18n/i18n';
 
 export function AccountMenu() {
   const email = useSessionStore((state) => state.email);
   const logout = useLogoutMutation();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -52,7 +54,7 @@ export function AccountMenu() {
       <button
         ref={buttonRef}
         type="button"
-        aria-label={email ? `Account menu for ${email}` : 'Account menu'}
+        aria-label={email ? t('nav.accountMenuFor', { email }) : t('nav.accountMenu')}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -67,7 +69,7 @@ export function AccountMenu() {
           ref={menuRef}
           id={menuId}
           role="menu"
-          aria-label="Account"
+          aria-label={t('nav.account')}
           className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-border bg-surface shadow-lg"
         >
           {email ? (
@@ -82,7 +84,7 @@ export function AccountMenu() {
               onClick={() => setOpen(false)}
               className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-forest transition-colors hover:bg-accent"
             >
-              Account
+              {t('nav.account')}
             </Link>
             <button
               type="button"
@@ -91,7 +93,7 @@ export function AccountMenu() {
               onClick={() => void handleSignOut()}
               className="mt-1 block w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-warning-ink transition-colors hover:bg-warning-surface disabled:opacity-60"
             >
-              {logout.isPending ? 'Signing out…' : 'Sign out'}
+              {logout.isPending ? t('nav.signingOut') : t('nav.signOut')}
             </button>
           </div>
         </div>

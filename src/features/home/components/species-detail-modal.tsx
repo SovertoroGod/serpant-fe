@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useTranslation } from '@/shared/i18n/i18n';
 import type { PublicSpeciesCard } from '../api/species-api';
 
 const FOCUSABLE_SELECTOR =
@@ -10,6 +11,7 @@ interface SpeciesDetailModalProps {
 }
 
 export function SpeciesDetailModal({ snake, onClose }: SpeciesDetailModalProps) {
+  const { t } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -67,7 +69,7 @@ export function SpeciesDetailModal({ snake, onClose }: SpeciesDetailModalProps) 
         <div className="relative shrink-0">
           <div
             role="img"
-            aria-label={`Illustration of ${snake.commonName}; not an identification reference`}
+            aria-label={t('species.artAlt', { name: snake.commonName })}
             data-art={snake.artIndex}
             className="home-species-art aspect-square w-full"
           />
@@ -79,7 +81,7 @@ export function SpeciesDetailModal({ snake, onClose }: SpeciesDetailModalProps) 
             ref={closeRef}
             type="button"
             onClick={onClose}
-            aria-label="Close snake details"
+            aria-label={t('species.detailClose')}
             className="absolute right-4 top-4 inline-flex size-11 items-center justify-center rounded-full bg-surface/90 text-forest shadow-md transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             <svg
@@ -96,7 +98,7 @@ export function SpeciesDetailModal({ snake, onClose }: SpeciesDetailModalProps) 
           </button>
           <div className="absolute inset-x-0 bottom-0 px-6 pb-5">
             <p className="text-[0.7rem] font-semibold uppercase tracking-[0.2em] text-lime">
-              Field guide
+              {t('species.detailGuide')}
             </p>
             <h2
               id="species-detail-title"
@@ -115,9 +117,9 @@ export function SpeciesDetailModal({ snake, onClose }: SpeciesDetailModalProps) 
                 snake.venomous ? 'bg-danger/10 text-danger' : 'bg-primary/10 text-primary'
               }`}
             >
-              {snake.venomous ? 'Venomous' : 'Non-venomous'}
+              {snake.venomous ? t('species.filterVenomous') : t('species.filterNonVenomous')}
             </span>
-            <span className="text-xs text-muted">Label: {snake.label}</span>
+            <span className="text-xs text-muted">{t('species.detailLabel', { label: snake.label })}</span>
           </div>
 
           <p className="whitespace-pre-line text-sm leading-relaxed text-muted">
@@ -127,13 +129,13 @@ export function SpeciesDetailModal({ snake, onClose }: SpeciesDetailModalProps) 
           <dl className="space-y-4 border-t border-border/70 pt-5 text-sm leading-relaxed">
             <div>
               <dt className="text-xs font-semibold uppercase tracking-[0.14em] text-foreground">
-                Habitat
+                {t('species.habitat')}
               </dt>
               <dd className="mt-1.5 whitespace-pre-line text-muted">{snake.habitat}</dd>
             </div>
             <div>
               <dt className="text-xs font-semibold uppercase tracking-[0.14em] text-foreground">
-                Safe coexistence
+                {t('species.coexistence')}
               </dt>
               <dd className="mt-1.5 whitespace-pre-line text-muted">{snake.coexistence}</dd>
             </div>
@@ -146,8 +148,7 @@ export function SpeciesDetailModal({ snake, onClose }: SpeciesDetailModalProps) 
           ) : null}
 
           <p id="species-detail-disclaimer" className="text-xs leading-relaxed text-muted">
-            AI-generated illustration, not an identification reference. Never handle a snake, and
-            treat any bite as an emergency.
+            {t('species.detailDisclaimer')}
           </p>
         </div>
       </div>

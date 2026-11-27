@@ -1,14 +1,9 @@
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { SPECIES_META_BY_LABEL } from '@/features/home/data/species';
+import { useTranslation, type Language } from '@/shared/i18n/i18n';
 import { useAdminSpeciesCardsQuery } from '../api/admin-queries';
 import type { SpeciesListViewMode, VenomFilter } from '../model/admin-types';
-
-const VENOM_FILTERS: { value: VenomFilter; label: string }[] = [
-  { value: 'all', label: 'All species' },
-  { value: 'venomous', label: 'Venomous' },
-  { value: 'non-venomous', label: 'Non-venomous' },
-];
 
 const PAGE_SIZES = [3, 6] as const;
 
@@ -19,18 +14,25 @@ function formatLabelTitle(label: string): string {
     .join(' ');
 }
 
-function formatUpdatedAt(timestamp: number | null): string {
-  if (timestamp === null) return 'Not yet saved';
-  return new Date(timestamp * 1000).toLocaleString();
+function formatUpdatedAt(timestamp: number | null, language: Language, notSavedLabel: string): string {
+  if (timestamp === null) return notSavedLabel;
+  return new Date(timestamp * 1000).toLocaleString(language === 'my' ? 'my-MM' : undefined);
 }
 
 export function AdminSnakesPage() {
+  const { t, language } = useTranslation();
   const [search, setSearch] = useState('');
   const [venomFilter, setVenomFilter] = useState<VenomFilter>('all');
   const [viewMode, setViewMode] = useState<SpeciesListViewMode>('card');
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState<number>(6);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  const venomFilters: { value: VenomFilter; label: string }[] = [
+    { value: 'all', label: t('species.filterAll') },
+    { value: 'venomous', label: t('species.filterVenomous') },
+    { value: 'non-venomous', label: t('species.filterNonVenomous') },
+  ];
 
   const cardsQuery = useAdminSpeciesCardsQuery({
     q: search,
@@ -73,20 +75,19 @@ export function AdminSnakesPage() {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-primary">
-            Banner management
+            {t('admin.snakes.kicker')}
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-forest">
-            Six species guide cards
+            {t('admin.snakes.title')}
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-muted">
-            Manage the six canonical snake cards shown on the public homepage. Classifier labels,
-            display order, venom status, and illustrations are fixed.
+            {t('admin.snakes.description')}
           </p>
         </div>
 
         <div
           role="group"
-          aria-label="Display layout"
+          aria-label={t('admin.snakes.layout')}
           className="inline-flex shrink-0 rounded-xl border border-border bg-surface p-1"
         >
           <button
@@ -99,7 +100,7 @@ export function AdminSnakesPage() {
                 : 'text-foreground hover:bg-accent'
             }`}
           >
-            Card view
+            {t('admin.snakes.cardView')}
           </button>
           <button
             type="button"
@@ -111,18 +112,18 @@ export function AdminSnakesPage() {
                 : 'text-foreground hover:bg-accent'
             }`}
           >
-            Table list
+            {t('admin.snakes.tableView')}
           </button>
         </div>
       </header>
 
       <section
-        aria-label="Filter and pagination controls"
+        aria-label={t('admin.snakes.filterAria')}
         className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 sm:p-5 lg:flex-row lg:items-end lg:justify-between"
       >
         <div className="w-full lg:max-w-xs">
           <label htmlFor="admin-species-search" className="mb-1.5 block text-sm font-medium text-foreground">
-            Search by name or label
+            {t('admin.snakes.searchLabel')}
           </label>
           <input
             ref={searchRef}
@@ -130,14 +131,14 @@ export function AdminSnakesPage() {
             type="text"
             value={search}
             onChange={(e) => handleSearchChange(e.target.value)}
-            placeholder="Try cobra, python, naja…"
+            placeholder={t('admin.snakes.searchPlaceholder')}
             className="min-h-11 w-full rounded-xl border border-border bg-surface px-3.5 text-sm text-foreground placeholder:text-muted focus:border-primary"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div role="group" aria-label="Filter by venom status" className="flex flex-wrap gap-2">
-            {VENOM_FILTERS.map((option) => (
+          <div role="group" aria-label={t('species.filterAria')} className="flex flex-wrap gap-2">
+            {venomFilters.map((option) => (
               <button
                 key={option.value}
                 type="button"
@@ -156,7 +157,7 @@ export function AdminSnakesPage() {
 
           <div className="flex items-center gap-2">
             <label htmlFor="admin-per-page" className="text-sm font-medium text-muted">
-              Per page
+              {t('admin.snakes.perPage')}
             </label>
             <select
               id="admin-per-page"
@@ -176,46 +177,46 @@ export function AdminSnakesPage() {
 
       {cardsQuery.isPending ? (
         <div role="status" className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <p className="sr-only">Loading species card slots…</p>
+          <p className="sr-only">{t('admin.snakes.loading')}</p>
           {[0, 1, 2, 3].map((i) => (
             <div key={i} aria-hidden="true" className="h-44 animate-pulse rounded-2xl border border-border bg-surface p-6" />
           ))}
         </div>
       ) : cardsQuery.isError ? (
         <div role="alert" className="rounded-2xl border border-danger/30 bg-surface p-8 text-center">
-          <h2 className="text-lg font-semibold text-forest">Unable to load species card slots</h2>
+          <h2 className="text-lg font-semibold text-forest">{t('admin.snakes.loadErrorTitle')}</h2>
           <p className="mt-2 text-sm text-muted">
-            {cardsQuery.error instanceof Error ? cardsQuery.error.message : 'Please try again.'}
+            {cardsQuery.error instanceof Error ? cardsQuery.error.message : t('admin.editor.pleaseTryAgain')}
           </p>
           <button
             type="button"
             onClick={() => void cardsQuery.refetch()}
             className="mt-5 min-h-11 rounded-xl border border-border bg-surface px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent"
           >
-            Try again
+            {t('admin.snakes.tryAgain')}
           </button>
         </div>
       ) : slots.length === 0 ? (
         <div className="rounded-2xl border border-border bg-surface px-6 py-12 text-center">
-          <h2 className="text-xl font-semibold text-forest">No matching snake cards</h2>
+          <h2 className="text-xl font-semibold text-forest">{t('admin.snakes.emptyTitle')}</h2>
           <p className="mt-2 text-sm text-muted">
-            Try another search term or reset your venom status filter.
+            {t('admin.snakes.emptyText')}
           </p>
           <button
             type="button"
             onClick={resetFilters}
             className="mt-5 min-h-11 rounded-xl border border-border bg-surface px-5 py-2.5 text-sm font-semibold text-primary hover:bg-accent"
           >
-            Reset filters
+            {t('species.resetFilters')}
           </button>
         </div>
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
             <p role="status" aria-live="polite">
-              Showing {startItem}–{endItem} of {total} card slot{total === 1 ? '' : 's'}
+              {t('admin.snakes.showing', { from: startItem, to: endItem, total })}
             </p>
-            {cardsQuery.isFetching && <span className="text-xs">Updating…</span>}
+            {cardsQuery.isFetching && <span className="text-xs">{t('admin.snakes.updating')}</span>}
           </div>
 
           {viewMode === 'card' ? (
@@ -231,7 +232,7 @@ export function AdminSnakesPage() {
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-semibold tabular-nums tracking-widest text-muted">
-                          SLOT {String(slot.artIndex + 1).padStart(2, '0')} · {slot.label}
+                          {t('admin.snakes.slot', { number: String(slot.artIndex + 1).padStart(2, '0'), label: slot.label })}
                         </span>
                         <div className="flex items-center gap-2">
                           <span
@@ -239,7 +240,7 @@ export function AdminSnakesPage() {
                               slot.venomous ? 'bg-danger/10 text-danger' : 'bg-primary/10 text-primary'
                             }`}
                           >
-                            {slot.venomous ? 'Venomous' : 'Non-venomous'}
+                            {slot.venomous ? t('species.filterVenomous') : t('species.filterNonVenomous')}
                           </span>
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
@@ -248,7 +249,7 @@ export function AdminSnakesPage() {
                                 : 'border border-danger/40 bg-danger/5 text-danger'
                             }`}
                           >
-                            {isConfigured ? 'Configured' : 'Missing content'}
+                            {isConfigured ? t('admin.snakes.configured') : t('admin.snakes.missingContent')}
                           </span>
                         </div>
                       </div>
@@ -257,7 +258,7 @@ export function AdminSnakesPage() {
                         {slot.content ? slot.content.commonName : formatLabelTitle(slot.label)}
                       </h2>
                       <p className="mt-1 text-sm italic text-muted">
-                        {slot.content ? slot.content.scientificName : 'No content saved for this slot yet.'}
+                        {slot.content ? slot.content.scientificName : t('admin.snakes.noContent')}
                       </p>
                       {meta.caveat && (
                         <p className="mt-3 rounded-lg bg-accent/60 px-3 py-2 text-xs text-foreground">
@@ -268,14 +269,14 @@ export function AdminSnakesPage() {
 
                     <div className="mt-6 flex items-center justify-between gap-4 border-t border-border/60 pt-4">
                       <span className="text-xs text-muted">
-                        Updated: {formatUpdatedAt(slot.updatedAt)}
+                        {t('admin.snakes.updated', { date: formatUpdatedAt(slot.updatedAt, language, t('admin.snakes.notSavedYet')) })}
                       </span>
                       <Link
                         to="/admin/snakes/$label"
                         params={{ label: slot.label }}
                         className="inline-flex min-h-10 items-center rounded-xl bg-forest px-4 py-2 text-sm font-semibold text-on-forest hover:opacity-95"
                       >
-                        {isConfigured ? 'Edit card' : 'Add content'}
+                        {isConfigured ? t('admin.snakes.editCard') : t('admin.snakes.addContent')}
                       </Link>
                     </div>
                   </article>
@@ -287,13 +288,13 @@ export function AdminSnakesPage() {
               <table className="w-full min-w-[680px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-auth-canvas/60 text-xs font-semibold uppercase tracking-wider text-muted">
-                    <th className="px-4 py-3.5">Slot</th>
-                    <th className="px-4 py-3.5">Common name</th>
-                    <th className="px-4 py-3.5">Scientific name</th>
-                    <th className="px-4 py-3.5">Venom</th>
-                    <th className="px-4 py-3.5">Status</th>
-                    <th className="px-4 py-3.5">Updated</th>
-                    <th className="px-4 py-3.5 text-right">Action</th>
+                    <th className="px-4 py-3.5">{t('admin.snakes.tableSlot')}</th>
+                    <th className="px-4 py-3.5">{t('admin.snakes.tableCommon')}</th>
+                    <th className="px-4 py-3.5">{t('admin.snakes.tableScientific')}</th>
+                    <th className="px-4 py-3.5">{t('admin.snakes.tableVenom')}</th>
+                    <th className="px-4 py-3.5">{t('admin.snakes.tableStatus')}</th>
+                    <th className="px-4 py-3.5">{t('admin.snakes.tableUpdated')}</th>
+                    <th className="px-4 py-3.5 text-right">{t('admin.snakes.tableAction')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -302,7 +303,7 @@ export function AdminSnakesPage() {
                     return (
                       <tr key={slot.label} className="hover:bg-auth-canvas/40">
                         <td className="px-4 py-3.5 font-mono text-xs text-muted">
-                          {String(slot.artIndex + 1).padStart(2, '0')} · {slot.label}
+                          {t('admin.snakes.slot', { number: String(slot.artIndex + 1).padStart(2, '0'), label: slot.label })}
                         </td>
                         <td className="px-4 py-3.5 font-semibold text-forest">
                           {slot.content ? slot.content.commonName : formatLabelTitle(slot.label)}
@@ -316,7 +317,7 @@ export function AdminSnakesPage() {
                               slot.venomous ? 'bg-danger/10 text-danger' : 'bg-primary/10 text-primary'
                             }`}
                           >
-                            {slot.venomous ? 'Venomous' : 'Non-venomous'}
+                            {slot.venomous ? t('species.filterVenomous') : t('species.filterNonVenomous')}
                           </span>
                         </td>
                         <td className="px-4 py-3.5">
@@ -327,11 +328,11 @@ export function AdminSnakesPage() {
                                 : 'border border-danger/40 bg-danger/5 text-danger'
                             }`}
                           >
-                            {isConfigured ? 'Configured' : 'Missing'}
+                            {isConfigured ? t('admin.snakes.configured') : t('admin.snakes.missing')}
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-xs text-muted">
-                          {formatUpdatedAt(slot.updatedAt)}
+                          {formatUpdatedAt(slot.updatedAt, language, t('admin.snakes.notSavedYet'))}
                         </td>
                         <td className="px-4 py-3.5 text-right">
                           <Link
@@ -339,7 +340,7 @@ export function AdminSnakesPage() {
                             params={{ label: slot.label }}
                             className="inline-flex min-h-9 items-center rounded-lg bg-forest px-3 py-1.5 text-xs font-semibold text-on-forest hover:opacity-95"
                           >
-                            {isConfigured ? 'Edit' : 'Add'}
+                            {isConfigured ? t('admin.snakes.edit') : t('admin.snakes.add')}
                           </Link>
                         </td>
                       </tr>
@@ -352,7 +353,7 @@ export function AdminSnakesPage() {
 
           {totalPages > 1 && (
             <nav
-              aria-label="Species cards pagination"
+              aria-label={t('admin.snakes.pagination')}
               className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3"
             >
               <button
@@ -361,7 +362,7 @@ export function AdminSnakesPage() {
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 className="min-h-10 rounded-xl border border-border bg-surface px-4 py-1.5 text-sm font-semibold text-foreground hover:bg-accent disabled:opacity-45"
               >
-                Previous
+                {t('admin.snakes.previous')}
               </button>
               <div className="flex flex-wrap items-center gap-1.5">
                 {Array.from({ length: totalPages }, (_, index) => index + 1).map((pageNumber) => (
@@ -386,7 +387,7 @@ export function AdminSnakesPage() {
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 className="min-h-10 rounded-xl border border-border bg-surface px-4 py-1.5 text-sm font-semibold text-foreground hover:bg-accent disabled:opacity-45"
               >
-                Next
+                {t('admin.snakes.next')}
               </button>
             </nav>
           )}

@@ -1,4 +1,5 @@
 import { isSpeciesLabel, type SpeciesLabel } from '@/features/home/data/species';
+import { translate, type Language } from '@/shared/i18n/i18n';
 
 export const MAX_UPLOAD_BYTES = 7 * 1024 * 1024;
 export const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png'] as const;
@@ -13,6 +14,8 @@ export interface PredictionResult {
   predictedClass: PredictedClass | null;
   confidence: number;
   threshold: number;
+  /** Set only when a signed-in prediction was stored in the user's history. */
+  historyId?: number;
 }
 
 export type PredictionErrorCode =
@@ -45,16 +48,19 @@ export function isPredictionError(error: unknown): error is PredictionError {
 }
 
 /** Early, user-facing validation. The server still makes the final decision. */
-export function validateImageFile(file: { size: number; type: string }): string | null {
+export function validateImageFile(
+  file: { size: number; type: string },
+  language: Language = 'en',
+): string | null {
   if (!Number.isFinite(file.size) || file.size <= 0) {
-    return 'That file is empty. Choose a JPEG or PNG photo.';
+    return translate(language, 'validation.emptyFile');
   }
   if (file.size > MAX_UPLOAD_BYTES) {
-    return 'Choose a photo smaller than 7 MiB.';
+    return translate(language, 'validation.fileTooLarge');
   }
   const type = file.type.trim().toLowerCase();
   if (type && !(ACCEPTED_IMAGE_TYPES as readonly string[]).includes(type)) {
-    return 'Choose a JPEG or PNG photo. Other formats are not supported.';
+    return translate(language, 'validation.unsupportedType');
   }
   return null;
 }
@@ -101,11 +107,19 @@ export function parsePredictionResult(data: unknown): PredictionResult {
   }
   if (confidence < threshold) throw invalidResponse();
 
+  // Optional metadata; a malformed value must not invalidate the prediction.
+  const history_id = data.history_id;
+  const historyId =
+    typeof history_id === 'number' && Number.isInteger(history_id) && history_id > 0
+      ? history_id
+      : undefined;
+
   return {
     modelId: model_id.trim(),
     status,
     predictedClass: predicted_class,
     confidence,
     threshold,
+    ...(historyId === undefined ? {} : { historyId }),
   };
 }

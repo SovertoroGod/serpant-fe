@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useTranslation } from '@/shared/i18n/i18n';
 import { authClient } from '../api/auth-client';
 import { startGoogleSignIn } from '../model/google-auth';
 import { authErrorMessage, FormErrorSummary } from './auth-form';
@@ -8,6 +9,7 @@ export function GoogleSignInButton({ disabled, redirect, onPendingChange }: {
   redirect?: string;
   onPendingChange: (pending: boolean) => void;
 }) {
+  const { t, language } = useTranslation();
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +22,7 @@ export function GoogleSignInButton({ disabled, redirect, onPendingChange }: {
     try {
       await startGoogleSignIn(authClient, redirect);
     } catch (cause) {
-      setError(authErrorMessage(cause));
+      setError(authErrorMessage(cause, language));
       busy.current = false;
       setPending(false);
       onPendingChange(false);
@@ -30,7 +32,7 @@ export function GoogleSignInButton({ disabled, redirect, onPendingChange }: {
     <div className="space-y-3">
       <div className="flex items-center gap-3 text-sm text-muted">
         <span className="h-px flex-1 bg-border" aria-hidden="true" />
-        <span>or</span>
+        <span>{t('auth.or')}</span>
         <span className="h-px flex-1 bg-border" aria-hidden="true" />
       </div>
       <FormErrorSummary errors={{}} formError={error} />
@@ -41,7 +43,7 @@ export function GoogleSignInButton({ disabled, redirect, onPendingChange }: {
           <path className="fill-google-green" d="M24 44c5.2 0 9.9-2 13.5-5.2l-6.2-5.2A11.9 11.9 0 0 1 24 36c-5.2 0-9.6-3.3-11.2-7.9l-6.6 5.1A20 20 0 0 0 24 44Z" />
           <path className="fill-google-blue" d="M43.6 20.5H42V20H24v8h11.3a12 12 0 0 1-4 5.6l6.2 5.2A19.9 19.9 0 0 0 44 24c0-1.2-.1-2.4-.4-3.5Z" />
         </svg>
-        {pending ? 'Opening Google…' : 'Continue with Google'}
+        {pending ? t('auth.openingGoogle') : t('auth.continueGoogle')}
       </button>
     </div>
   );

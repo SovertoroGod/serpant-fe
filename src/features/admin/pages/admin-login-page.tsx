@@ -6,8 +6,11 @@ import { Button } from '@/shared/ui/button';
 import { establishAdminSession, useAdminLoginMutation } from '../api/admin-queries';
 import { useAdminSessionStore } from '../model/admin-session-store';
 import { safeAdminRedirectPath } from '../model/admin-types';
+import { useTranslation } from '@/shared/i18n/i18n';
+import { LanguageSwitcher } from '@/shared/i18n/language-switcher';
 
 export function AdminLoginPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const search = useSearch({ strict: false }) as { redirect?: string };
@@ -38,12 +41,12 @@ export function AdminLoginPage() {
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setFormError('Enter a valid administrator email address.');
+      setFormError(t('admin.login.invalidEmail'));
       emailRef.current?.focus();
       return;
     }
     if (!password) {
-      setFormError('Enter your administrator password.');
+      setFormError(t('admin.login.missingPassword'));
       passwordRef.current?.focus();
       return;
     }
@@ -52,7 +55,7 @@ export function AdminLoginPage() {
       await loginMutation.mutateAsync({ email: trimmedEmail, password });
       await navigate({ to: targetPath as '/admin/snakes' });
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Unable to sign in.');
+      setFormError(error instanceof Error ? error.message : t('admin.login.unable'));
     }
   }
 
@@ -64,7 +67,7 @@ export function AdminLoginPage() {
       await establishAdminSession(queryClient, { token, admin, expiresAt });
       await navigate({ to: targetPath as '/admin/snakes' });
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Verification failed.');
+      setFormError(error instanceof Error ? error.message : t('admin.login.verifyFailed'));
     } finally {
       setRetryingVerify(false);
     }
@@ -76,20 +79,24 @@ export function AdminLoginPage() {
         <div className="flex items-center justify-between gap-3">
           <BrandLogo />
           <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-            Admin
+            {t('admin.badge')}
           </span>
         </div>
 
-        <h1 className="mt-6 text-2xl font-semibold tracking-tight text-forest">
-          Administrator sign in
+        <div className="mt-4 flex justify-end">
+          <LanguageSwitcher />
+        </div>
+
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-forest">
+          {t('admin.login.title')}
         </h1>
         <p className="mt-2 text-sm text-muted">
-          Sign in with an operator-provisioned email and password to manage the six species guide cards.
+          {t('admin.login.description')}
         </p>
 
         {status === 'verification-error' && verificationError && (
           <div role="alert" className="mt-5 rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-danger">
-            <p className="font-medium">Could not verify your admin session.</p>
+            <p className="font-medium">{t('admin.login.couldNotVerify')}</p>
             <p className="mt-1">{verificationError}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button
@@ -98,14 +105,14 @@ export function AdminLoginPage() {
                 onClick={() => void handleRetryVerification()}
                 className="min-h-10 rounded-lg border border-danger/40 bg-surface px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/10"
               >
-                {retryingVerify ? 'Retrying…' : 'Retry verification'}
+                {retryingVerify ? t('admin.login.retrying') : t('admin.login.retryVerification')}
               </button>
               <button
                 type="button"
                 onClick={() => useAdminSessionStore.getState().clearSession()}
                 className="min-h-10 rounded-lg px-3 py-1.5 text-xs font-medium text-muted hover:text-foreground"
               >
-                Clear session
+                {t('admin.login.clearSession')}
               </button>
             </div>
           </div>
@@ -120,7 +127,7 @@ export function AdminLoginPage() {
         <form onSubmit={(e) => void handleSubmit(e)} noValidate className="mt-6 space-y-5">
           <div>
             <label htmlFor="admin-email" className="mb-1.5 block text-sm font-medium text-foreground">
-              Email address
+              {t('admin.login.emailLabel')}
             </label>
             <input
               ref={emailRef}
@@ -133,13 +140,13 @@ export function AdminLoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground placeholder:text-muted focus:border-primary disabled:opacity-60"
-              placeholder="admin@example.com"
+              placeholder={t('admin.login.emailPlaceholder')}
             />
           </div>
 
           <div>
             <label htmlFor="admin-password" className="mb-1.5 block text-sm font-medium text-foreground">
-              Password
+              {t('admin.login.passwordLabel')}
             </label>
             <div className="relative">
               <input
@@ -153,28 +160,28 @@ export function AdminLoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="min-h-12 w-full rounded-xl border border-border bg-surface py-2 pl-4 pr-20 text-sm text-foreground placeholder:text-muted focus:border-primary disabled:opacity-60"
-                placeholder="Enter your password"
+                placeholder={t('admin.login.passwordPlaceholder')}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
                 aria-pressed={showPassword}
                 className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-accent"
               >
-                {showPassword ? 'Hide' : 'Show'}
+                {showPassword ? t('admin.login.hide') : t('admin.login.show')}
               </button>
             </div>
           </div>
 
           <Button type="submit" disabled={isPending} className="w-full justify-center">
-            {isPending ? 'Signing in…' : 'Sign in'}
+            {isPending ? t('admin.login.signingIn') : t('auth.signIn')}
           </Button>
         </form>
 
         <div className="mt-6 border-t border-border/60 pt-4 text-center text-sm text-muted">
           <Link to="/" className="font-medium text-primary hover:underline">
-            Return to public homepage
+            {t('admin.login.returnHome')}
           </Link>
         </div>
       </div>

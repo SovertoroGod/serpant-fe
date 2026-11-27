@@ -65,11 +65,14 @@ export async function predictImage(
   {
     filename = 'snake-photo',
     baseUrl = import.meta.env.VITE_API_BASE_URL ?? '',
+    token,
     signal,
     timeoutMs = DEFAULT_TIMEOUT_MS,
   }: {
     filename?: string;
     baseUrl?: string;
+    /** When present, the backend stores the prediction in this user's history. */
+    token?: string | null;
     signal?: AbortSignal;
     timeoutMs?: number;
   } = {},
@@ -90,10 +93,13 @@ export async function predictImage(
   const body = new FormData();
   body.append('image', file, filename);
 
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
   try {
     const response = await fetch(`${config.baseUrl}/predict`, {
       method: 'POST',
-      headers: { Accept: 'application/json' },
+      headers,
       body,
       credentials: 'omit',
       referrerPolicy: 'no-referrer',

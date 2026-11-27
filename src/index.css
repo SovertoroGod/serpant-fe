@@ -32,6 +32,11 @@
 @layer base {
   :root { color-scheme: light; font-synthesis: none; text-rendering: optimizeLegibility; }
   body { @apply m-0 bg-background font-sans text-foreground antialiased; min-width: 0; }
+  /* Burmese script needs a font with Myanmar glyphs and room for stacked marks. */
+  html[lang='my'] body {
+    font-family: 'Noto Sans Myanmar', 'Padauk', 'Myanmar Text', 'Pyidaungsu', ui-sans-serif, system-ui, sans-serif;
+    line-height: 1.6;
+  }
   button, a, input { -webkit-tap-highlight-color: transparent; }
   button:not(:disabled) { cursor: pointer; }
   :focus-visible { outline: 3px solid var(--color-primary); outline-offset: 4px; }
@@ -80,4 +85,19 @@
 @keyframes auth-arrive {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/*
+ * Burmese text boxes need extra leading because glyphs stack above and below the
+ * baseline, and long compounds without spaces must wrap instead of pushing the
+ * page wider than the viewport. These rules sit outside the cascade layers so
+ * they win over the tight leading utilities used for Latin headlines.
+ */
+html[lang='my'] body { overflow-wrap: anywhere; }
+html[lang='my'] :is(h1, h2, h3, h4, h5, h6) { line-height: 1.5; }
+html[lang='my'] :is(.leading-none, .leading-tight, .leading-snug, .leading-3, .leading-4, .leading-5) { line-height: 1.5; }
+@media (max-width: 639px) {
+  html[lang='my'] .home-hero-title { font-size: clamp(1.75rem, 8vw, 2.5rem); }
+  html[lang='my'] .home-heading { font-size: clamp(1.6rem, 6.4vw, 2rem); }
+  html[lang='my'] :is(.auth-story-title, .auth-panel-title) { font-size: clamp(1.5rem, 6.4vw, 2rem); }
 }
