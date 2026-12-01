@@ -23,6 +23,12 @@ import {
   type ModelInsights,
   type ModelReloadParity,
   type PaginatedAdminSpeciesSlots,
+  type PixelStats,
+  type PreprocessingOptions,
+  type PreprocessingSample,
+  type PreprocessingSelection,
+  type PreprocessingStage,
+  type AugmentationInfo,
   type SpeciesCardContent,
   type SpeciesListQuery,
 } from '../model/admin-types';
@@ -217,6 +223,14 @@ function errorFromStatus(status: number, data: unknown): AdminError {
       ? data.message
       : `Request failed with HTTP ${status}.`;
   const apiCode = isRecord(data) && typeof data.error === 'string' ? data.error : '';
+
+  // Dataset preview endpoints distinguish a missing dataset from a bad selection.
+  if (apiCode === 'dataset_unavailable') {
+    return new AdminError('dataset_unavailable', apiMessage, status);
+  }
+  if (apiCode === 'invalid_sample') {
+    return new AdminError('invalid_sample', apiMessage, status);
+  }
 
   if (status === 401) {
     if (apiCode === 'invalid_credentials') {
@@ -448,6 +462,128 @@ export function parseModelInsights(data: unknown): ModelInsights {
   };
 }
 
+function parsePixelStats(value: unknown): PixelStats {
+  if (!isRecord(value)) {
+    throw new AdminError('invalid_response', 'The API returned unexpected preprocessing data.');
+  }
+  return {
+    min: isFiniteNumber(value.min) ? value.min : 0,
+    max: isFiniteNumber(value.max) ? value.max : 0,
+    mean: isFiniteNumber(value.mean) ? value.mean : 0,
+    std: isFiniteNumber(value.std) ? value.std : 0,
+  };
+}
+
+function parsePreprocessingOptions(data: unknown): PreprocessingOptions {
+  if (!isRecord(data) || !Array.isArray(data.splits)) {
+    throw new AdminError('invalid_response', 'The API returned unexpected preprocessing options.');
+  }
+  const splits = data.splits.flatMap((split): PreprocessingOptions['splits'] => {
+    if (!isRecord(split) || typeof split.id !== 'string' || !Array.isArray(split.classes)) {
+      return [];
+    }
+    const classes = split.classes.flatMap((option): PreprocessingOptions['splits'][number]['classes'] => {
+      if (!isRecord(option) || typeof option.name !== 'string') return [];
+      return [{ name: option.name, count: isFiniteNumber(option.count) ? option.count : 0 }];
+    });
+    return [{ id: split.id, classes }];
+  });
+  return {
+    datasetAvailable: data.dataset_available === true,
+    datasetLabel: typeof data.dataset_label === 'string' ? data.dataset_label : '',
+    splits,
+  };
+}
+
+function parsePreprocessingSample(data: unknown): PreprocessingSample {
+  if (
+    !isRecord(data) ||
+    !isRecord(data.source) ||
+    !isRecord(data.pixel_stats) ||
+    !isRecord(data.augmentation) ||
+    !Array.isArray(data.stages) ||
+    !Array.isArray(data.augmentation.samples) ||
+    typeof data.class_name !== 'string' ||
+    !isFiniteNumber(data.index)
+  ) {
+    throw new AdminError('invalid_response', 'The API returned unexpected preprocessing data.');
+  }
+
+  const stages: PreprocessingStage[] = data.stages.flatMap((stage) => {
+    if (
+      !isRecord(stage) ||
+      typeof stage.id !== 'string' ||
+      typeof stage.image !== 'string' ||
+      !stage.image.startsWith('data:image/')
+    ) {
+      return [];
+    }
+    return [
+      {
+        id: stage.id,
+        image: stage.image,
+        width: isFiniteNumber(stage.width) ? stage.width : 0,
+        height: isFiniteNumber(stage.height) ? stage.height : 0,
+        note: typeof stage.note === 'string' ? stage.note : '',
+      },
+    ];
+  });
+
+  const parameters = isRecord(data.augmentation.parameters) ? data.augmentation.parameters : {};
+  const augmentation: AugmentationInfo = {
+    trainingOnly: data.augmentation.training_only === true,
+    approximate: data.augmentation.approximate === true,
+    parameters: {
+      rotationRange: optionalFiniteNumber(parameters.rotation_range),
+      widthShiftRange: optionalFiniteNumber(parameters.width_shift_range),
+      heightShiftRange: optionalFiniteNumber(parameters.height_shift_range),
+      horizontalFlip: parameters.horizontal_flip === true,
+    },
+    samples: data.augmentation.samples.flatMap((sample) => {
+      if (!isRecord(sample) || typeof sample.id !== 'string' || typeof sample.image !== 'string') {
+        return [];
+      }
+      return [
+        {
+          id: sample.id,
+          image: sample.image,
+          width: isFiniteNumber(sample.width) ? sample.width : 0,
+          height: isFiniteNumber(sample.height) ? sample.height : 0,
+          label: typeof sample.label === 'string' ? sample.label : sample.id,
+        },
+      ];
+    }),
+  };
+
+  return {
+    runId: typeof data.run_id === 'string' ? data.run_id : '',
+    split: typeof data.split === 'string' ? data.split : '',
+    className: data.class_name,
+    index: data.index,
+    availableCount: isFiniteNumber(data.available_count) ? data.available_count : 0,
+    fileName: typeof data.file_name === 'string' ? data.file_name : '',
+    datasetLabel: typeof data.dataset_label === 'string' ? data.dataset_label : '',
+    source: {
+      format: optionalString(data.source.format),
+      bytes: isFiniteNumber(data.source.bytes) ? data.source.bytes : 0,
+      width: isFiniteNumber(data.source.width) ? data.source.width : 0,
+      height: isFiniteNumber(data.source.height) ? data.source.height : 0,
+      exifOrientation: isFiniteNumber(data.source.exif_orientation)
+        ? data.source.exif_orientation
+        : 1,
+      exifTransposed: data.source.exif_transposed === true,
+    },
+    imageSize: optionalNumberTuple(data.image_size) ?? [224, 224],
+    rescaling: typeof data.rescaling === 'string' ? data.rescaling : '',
+    stages,
+    pixelStats: {
+      modelInput: parsePixelStats(data.pixel_stats.model_input),
+      rescaled: parsePixelStats(data.pixel_stats.rescaled),
+    },
+    augmentation,
+  };
+}
+
 export function createAdminClient(baseUrl: string) {
   function expectOk(response: RawResponse): unknown {
     if (response.status >= 200 && response.status < 300) return response.data;
@@ -462,6 +598,42 @@ export function createAdminClient(baseUrl: string) {
       }),
     );
     return parseAdminSession(data);
+  }
+
+  async function getPreprocessingOptions(
+    token: string | null,
+    signal?: AbortSignal,
+  ): Promise<PreprocessingOptions> {
+    if (!token) throw new AdminError('missing_token', 'Admin sign-in required.', 401);
+    const data = expectOk(
+      await sendAdminJson(baseUrl, '/admin/model/preprocessing-options', {
+        method: 'GET',
+        token,
+        signal,
+      }),
+    );
+    return parsePreprocessingOptions(data);
+  }
+
+  async function getPreprocessingSample(
+    token: string | null,
+    selection: PreprocessingSelection,
+    signal?: AbortSignal,
+  ): Promise<PreprocessingSample> {
+    if (!token) throw new AdminError('missing_token', 'Admin sign-in required.', 401);
+    const params = new URLSearchParams({
+      split: selection.split,
+      class: selection.className,
+      index: String(selection.index),
+    });
+    const data = expectOk(
+      await sendAdminJson(
+        baseUrl,
+        `/admin/model/preprocessing-sample?${params.toString()}`,
+        { method: 'GET', token, signal },
+      ),
+    );
+    return parsePreprocessingSample(data);
   }
 
   async function getModelInsights(
@@ -702,6 +874,8 @@ export function createAdminClient(baseUrl: string) {
     getSpeciesCards,
     updateSpeciesCard,
     getModelInsights,
+    getPreprocessingOptions,
+    getPreprocessingSample,
   };
 }
 

@@ -26,6 +26,7 @@ import { AdminSnakeEditorPage } from '@/features/admin/pages/admin-snake-editor-
 import { AdminSnakesPage } from '@/features/admin/pages/admin-snakes-page';
 import { AdminModelPage } from '@/features/admin/pages/admin-model-page';
 import { AdminModelEvaluationPage } from '@/features/admin/pages/admin-model-evaluation-page';
+import { AdminModelPreprocessingPage } from '@/features/admin/pages/admin-model-preprocessing-page';
 import { useTranslation } from '@/shared/i18n/i18n';
 import { LanguageSwitcher } from '@/shared/i18n/language-switcher';
 
@@ -221,6 +222,13 @@ const adminModelRoute = createRoute({
   component: AdminModelPage,
 });
 
+const adminModelPreprocessingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/model/preprocessing',
+  beforeLoad: ({ location }) => requireAdminAuthenticated(location.pathname),
+  component: AdminModelPreprocessingPage,
+});
+
 const adminModelEvaluationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/admin/model/evaluation',
@@ -250,6 +258,7 @@ export const router = createRouter({
     adminAdminsRoute,
     adminUsersRoute,
     adminModelRoute,
+    adminModelPreprocessingRoute,
     adminModelEvaluationRoute,
     adminSnakeEditorRoute,
   ]),

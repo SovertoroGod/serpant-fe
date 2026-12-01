@@ -98,6 +98,13 @@ export function AdminShell() {
               {t('admin.model.nav')}
             </Link>
             <Link
+              to="/admin/model/preprocessing"
+              activeProps={{ 'aria-current': 'page', className: 'bg-on-forest/15 text-on-forest' }}
+              className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-semibold text-forest-muted transition-colors hover:bg-on-forest/10 hover:text-on-forest"
+            >
+              {t('admin.preprocessing.nav')}
+            </Link>
+            <Link
               to="/admin/model/evaluation"
               activeProps={{ 'aria-current': 'page', className: 'bg-on-forest/15 text-on-forest' }}
               className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-semibold text-forest-muted transition-colors hover:bg-on-forest/10 hover:text-on-forest"

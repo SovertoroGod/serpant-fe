@@ -27,6 +27,7 @@ import {
   type AdminUsersResult,
   type AdminUserUpdateInput,
   type PaginatedAdminSpeciesSlots,
+  type PreprocessingSelection,
   type SpeciesCardContent,
   type SpeciesListQuery,
 } from '../model/admin-types';
@@ -61,6 +62,13 @@ export const adminKeys = {
       },
     ] as const,
   modelInsights: () => [...adminKeys.all, 'model-insights'] as const,
+  preprocessingOptions: () => [...adminKeys.all, 'preprocessing-options'] as const,
+  preprocessingSample: (selection: PreprocessingSelection) =>
+    [
+      ...adminKeys.all,
+      'preprocessing-sample',
+      { split: selection.split, class: selection.className, index: selection.index },
+    ] as const,
   speciesCardsAll: () => [...adminKeys.all, 'species-cards'] as const,
   speciesCards: (query: SpeciesListQuery = {}) =>
     [
@@ -129,6 +137,54 @@ export function useAdminModelInsightsQuery() {
   return useQuery({
     ...adminModelInsightsQueryOptions(queryClient),
     enabled: authenticated,
+  });
+}
+
+export function useAdminPreprocessingOptionsQuery() {
+  const queryClient = useQueryClient();
+  const authenticated = useAdminSessionStore((state) => state.status === 'authenticated');
+  return useQuery({
+    queryKey: adminKeys.preprocessingOptions(),
+    queryFn: async ({ signal }) => {
+      const requestToken = useAdminSessionStore.getState().token;
+      try {
+        return await adminClient.getPreprocessingOptions(requestToken, signal);
+      } catch (error) {
+        handleAdminAuthFailure(queryClient, error, requestToken);
+        throw error;
+      }
+    },
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    enabled: authenticated,
+  });
+}
+
+export function useAdminPreprocessingSampleQuery(selection: PreprocessingSelection | null) {
+  const queryClient = useQueryClient();
+  const authenticated = useAdminSessionStore((state) => state.status === 'authenticated');
+  return useQuery({
+    queryKey: selection
+      ? adminKeys.preprocessingSample(selection)
+      : ([...adminKeys.all, 'preprocessing-sample', 'idle'] as const),
+    queryFn: async ({ signal }) => {
+      if (!selection) {
+        throw new AdminError('invalid_response', 'No preprocessing sample selected.');
+      }
+      const requestToken = useAdminSessionStore.getState().token;
+      try {
+        return await adminClient.getPreprocessingSample(requestToken, selection, signal);
+      } catch (error) {
+        handleAdminAuthFailure(queryClient, error, requestToken);
+        throw error;
+      }
+    },
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+    retry: false,
+    refetchOnWindowFocus: false,
+    enabled: authenticated && selection !== null,
   });
 }
 

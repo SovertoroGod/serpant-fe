@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from '@/shared/i18n/i18n';
 import { useAdminModelInsightsQuery } from '../api/admin-queries';
+import { AdminModelTabs } from '../components/admin-model-tabs';
 import {
   MetricTile,
   SectionCard,
@@ -137,7 +138,20 @@ function PerClassSection({ classes }: { classes: ModelClassInsight[] }) {
                   {formatLabel(item.name)}
                 </th>
                 <td className="px-2 py-2.5 text-right tabular-nums">{formatPercent(item.precision)}</td>
-                <td className="px-2 py-2.5 text-right tabular-nums">{formatPercent(item.recall)}</td>
+                <td className="px-2 py-2.5 text-right tabular-nums">
+                  <span className="inline-flex items-center justify-end gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-16 overflow-hidden rounded-full bg-accent"
+                    >
+                      <span
+                        className="block h-full rounded-full bg-primary"
+                        style={{ width: `${Math.round((item.recall ?? 0) * 100)}%` }}
+                      />
+                    </span>
+                    {formatPercent(item.recall)}
+                  </span>
+                </td>
                 <td className="px-2 py-2.5 text-right tabular-nums">{formatDecimal(item.f1, 3)}</td>
                 <td className="px-2 py-2.5 text-right tabular-nums">{item.support}</td>
                 <td className="px-2 py-2.5 text-right tabular-nums">{item.rejected}</td>
@@ -230,6 +244,8 @@ export function AdminModelEvaluationPage() {
           {t('admin.evaluation.backToModel')}
         </Link>
       </header>
+
+      <AdminModelTabs />
 
       {query.isPending && (
         <p role="status" className="text-sm text-muted">{t('admin.evaluation.loading')}</p>

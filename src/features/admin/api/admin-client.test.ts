@@ -178,3 +178,122 @@ describe('adminClient', () => {
     await expect(client.logout('tok')).rejects.toBeInstanceOf(AdminError);
   });
 });
+
+describe('admin preprocessing client', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const client = createAdminClient('http://localhost:5000');
+
+  it('parses preprocessing options', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        jsonResponse({
+          dataset_available: true,
+          dataset_label: 'dataset-clean',
+          splits: [{ id: 'valid', classes: [{ name: 'cobra', count: 24 }] }],
+        }),
+      ),
+    );
+
+    const options = await client.getPreprocessingOptions('tok');
+    expect(options.datasetAvailable).toBe(true);
+    expect(options.datasetLabel).toBe('dataset-clean');
+    expect(options.splits[0]?.classes[0]).toEqual({ name: 'cobra', count: 24 });
+  });
+
+  it('parses one preprocessing sample with stages and augmentation', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        jsonResponse({
+          run_id: 'mobilenetv2-clean',
+          split: 'valid',
+          class_name: 'cobra',
+          index: 0,
+          available_count: 24,
+          file_name: 'abc.jpg',
+          dataset_label: 'dataset-clean',
+          source: {
+            format: 'JPEG',
+            bytes: 1024,
+            width: 640,
+            height: 480,
+            exif_orientation: 1,
+            exif_transposed: false,
+          },
+          image_size: [224, 224],
+          rescaling: 'x / 127.5 - 1',
+          stages: [
+            {
+              id: 'source',
+              image: 'data:image/jpeg;base64,AAAA',
+              width: 224,
+              height: 168,
+              note: 'as stored',
+            },
+          ],
+          pixel_stats: {
+            model_input: { min: 0, max: 255, mean: 120, std: 40 },
+            rescaled: { min: -1, max: 1, mean: -0.05, std: 0.3 },
+          },
+          augmentation: {
+            training_only: true,
+            approximate: true,
+            parameters: {
+              rotation_range: 20,
+              width_shift_range: 0.1,
+              height_shift_range: 0.1,
+              horizontal_flip: true,
+            },
+            samples: [
+              {
+                id: 'flip',
+                image: 'data:image/jpeg;base64,BBBB',
+                width: 224,
+                height: 168,
+                label: 'flip',
+              },
+            ],
+          },
+        }),
+      ),
+    );
+
+    const sample = await client.getPreprocessingSample('tok', {
+      split: 'valid',
+      className: 'cobra',
+      index: 0,
+    });
+    expect(sample.className).toBe('cobra');
+    expect(sample.imageSize).toEqual([224, 224]);
+    expect(sample.stages).toHaveLength(1);
+    expect(sample.augmentation.parameters.horizontalFlip).toBe(true);
+    expect(sample.augmentation.samples[0]?.id).toBe('flip');
+    expect(sample.pixelStats.rescaled.min).toBe(-1);
+  });
+
+  it('maps a missing dataset to a dedicated error code', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        jsonResponse(
+          { error: 'dataset_unavailable', message: 'The dataset is not available.' },
+          404,
+        ),
+      ),
+    );
+    await expect(client.getPreprocessingOptions('tok')).rejects.toMatchObject({
+      code: 'dataset_unavailable',
+    });
+  });
+
+  it('rejects malformed preprocessing payloads', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse({ nope: true })));
+    await expect(
+      client.getPreprocessingSample('tok', { split: 'valid', className: 'cobra', index: 0 }),
+    ).rejects.toMatchObject({ code: 'invalid_response' });
+  });
+});

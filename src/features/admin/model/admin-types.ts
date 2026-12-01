@@ -238,6 +238,88 @@ export interface ModelInsights {
   evaluation: ModelEvaluation | null;
 }
 
+export interface PreprocessingClassOption {
+  name: string;
+  count: number;
+}
+
+export interface PreprocessingSplit {
+  id: string;
+  classes: PreprocessingClassOption[];
+}
+
+export interface PreprocessingOptions {
+  datasetAvailable: boolean;
+  datasetLabel: string;
+  splits: PreprocessingSplit[];
+}
+
+export interface PreprocessingStage {
+  id: string;
+  image: string;
+  width: number;
+  height: number;
+  note: string;
+}
+
+export interface PixelStats {
+  min: number;
+  max: number;
+  mean: number;
+  std: number;
+}
+
+export interface AugmentationPreview {
+  id: string;
+  image: string;
+  width: number;
+  height: number;
+  label: string;
+}
+
+export interface AugmentationInfo {
+  trainingOnly: boolean;
+  approximate: boolean;
+  parameters: {
+    rotationRange: number | null;
+    widthShiftRange: number | null;
+    heightShiftRange: number | null;
+    horizontalFlip: boolean;
+  };
+  samples: AugmentationPreview[];
+}
+
+export interface PreprocessingSource {
+  format: string | null;
+  bytes: number;
+  width: number;
+  height: number;
+  exifOrientation: number;
+  exifTransposed: boolean;
+}
+
+export interface PreprocessingSample {
+  runId: string;
+  split: string;
+  className: string;
+  index: number;
+  availableCount: number;
+  fileName: string;
+  datasetLabel: string;
+  source: PreprocessingSource;
+  imageSize: [number, number];
+  rescaling: string;
+  stages: PreprocessingStage[];
+  pixelStats: { modelInput: PixelStats; rescaled: PixelStats };
+  augmentation: AugmentationInfo;
+}
+
+export interface PreprocessingSelection {
+  split: string;
+  className: string;
+  index: number;
+}
+
 export type AdminErrorCode =
   | 'invalid_config'
   | 'network_error'
@@ -249,7 +331,9 @@ export type AdminErrorCode =
   | 'invalid_token'
   | 'forbidden'
   | 'validation_error'
-  | 'server_error';
+  | 'server_error'
+  | 'dataset_unavailable'
+  | 'invalid_sample';
 
 export class AdminError extends Error {
   readonly code: AdminErrorCode;
@@ -282,6 +366,7 @@ export function safeAdminRedirectPath(value: unknown): string | undefined {
     trimmed === '/admin/admins' ||
     trimmed === '/admin/users' ||
     trimmed === '/admin/model' ||
+    trimmed === '/admin/model/preprocessing' ||
     trimmed === '/admin/model/evaluation'
   ) {
     return trimmed;

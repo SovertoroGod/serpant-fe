@@ -1,8 +1,143 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from '@/shared/i18n/i18n';
 import { useAdminModelInsightsQuery } from '../api/admin-queries';
-import { Fact, SectionCard, formatDecimal, formatLabel, formatPercent } from '../components/model-metric';
+import { AdminModelTabs } from '../components/admin-model-tabs';
+import {
+  Fact,
+  MetricTile,
+  SectionCard,
+  formatDecimal,
+  formatLabel,
+  formatPercent,
+} from '../components/model-metric';
 import type { ModelInsights } from '../model/admin-types';
+
+function KpiStrip({ insights }: { insights: ModelInsights }) {
+  const { t } = useTranslation();
+  const evaluation = insights.evaluation;
+  if (!evaluation) return null;
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <MetricTile
+        label={t('admin.evaluation.accuracy')}
+        value={formatPercent(evaluation.accuracy)}
+        hint={t('admin.evaluation.beforeRejection')}
+      />
+      <MetricTile
+        label={t('admin.evaluation.macroF1')}
+        value={formatDecimal(evaluation.macroF1, 3)}
+      />
+      <MetricTile
+        label={t('admin.evaluation.coverage')}
+        value={formatPercent(evaluation.coverage)}
+        hint={t('admin.evaluation.acceptedCount', {
+          accepted: evaluation.accepted,
+          samples: evaluation.samples,
+        })}
+      />
+      <MetricTile
+        label={t('admin.evaluation.acceptedAccuracy')}
+        value={formatPercent(evaluation.acceptedAccuracy)}
+      />
+      <MetricTile
+        label={t('admin.model.thresholdValue')}
+        value={formatPercent(insights.threshold.value)}
+        hint={t('admin.model.thresholdDescription')}
+      />
+    </div>
+  );
+}
+
+function PipelineOverview() {
+  const { t } = useTranslation();
+  const stages = [
+    { key: 'source', label: 'admin.preprocessing.stageSource', detail: 'JPEG / PNG' },
+    { key: 'exif', label: 'admin.preprocessing.stageExif', detail: 'EXIF → RGB' },
+    { key: 'resize', label: 'admin.preprocessing.stageResize', detail: '224 × 224 bilinear' },
+    { key: 'input', label: 'admin.preprocessing.stageInput', detail: 'float32 [0, 255]' },
+    { key: 'rescale', label: 'admin.preprocessing.stageRescaling', detail: 'x / 127.5 - 1' },
+  ] as const;
+
+  return (
+    <SectionCard
+      title={t('admin.model.pipelineTitle')}
+      description={t('admin.model.pipelineDescription')}
+      actions={
+        <Link
+          to="/admin/model/preprocessing"
+          className="min-h-11 content-center text-sm font-semibold text-primary underline-offset-2 hover:underline"
+        >
+          {t('admin.model.pipelineCta')}
+        </Link>
+      }
+    >
+      <ol className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {stages.map((stage, index) => (
+          <li
+            key={stage.key}
+            className="rounded-xl border border-border bg-accent/15 px-3 py-2.5"
+          >
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-forest text-[11px] text-on-forest">
+                {index + 1}
+              </span>
+              {t(stage.label)}
+            </p>
+            <p className="mt-1 font-mono text-xs text-foreground">{stage.detail}</p>
+          </li>
+        ))}
+      </ol>
+    </SectionCard>
+  );
+}
+
+function QualityFlags({ insights }: { insights: ModelInsights }) {
+  const { t } = useTranslation();
+  const flagged = insights.classes.filter(
+    (item) => (item.recall !== null && item.recall < 0.8) || item.rejected > 0,
+  );
+
+  return (
+    <SectionCard
+      title={t('admin.model.qualityTitle')}
+      description={t('admin.model.qualityDescription')}
+      actions={
+        <Link
+          to="/admin/model/evaluation"
+          className="min-h-11 content-center text-sm font-semibold text-primary underline-offset-2 hover:underline"
+        >
+          {t('admin.evaluation.nav')}
+        </Link>
+      }
+    >
+      {flagged.length === 0 ? (
+        <p className="text-sm text-muted">{t('admin.model.qualityEmpty')}</p>
+      ) : (
+        <ul className="flex flex-wrap gap-2">
+          {flagged.map((item) => (
+            <li
+              key={item.name}
+              className="rounded-xl border border-border bg-accent/20 px-3 py-2 text-sm"
+            >
+              <span className="font-medium text-foreground">{formatLabel(item.name)}</span>
+              {item.recall !== null && item.recall < 0.8 && (
+                <span className="ml-2 text-xs text-danger">
+                  {t('admin.model.qualityRecall', { value: formatPercent(item.recall) })}
+                </span>
+              )}
+              {item.rejected > 0 && (
+                <span className="ml-2 text-xs text-muted">
+                  {t('admin.model.qualityRejected', { count: item.rejected })}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </SectionCard>
+  );
+}
 
 function BundleSection({ insights }: { insights: ModelInsights }) {
   const { t } = useTranslation();
@@ -105,6 +240,17 @@ function DatasetSection({ insights }: { insights: ModelInsights }) {
         </div>
       </div>
 
+      <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-muted">
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-primary" />
+          {t('admin.model.trainCount')}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-lime" />
+          {t('admin.model.validCount')}
+        </span>
+      </div>
+
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
@@ -131,10 +277,22 @@ function DatasetSection({ insights }: { insights: ModelInsights }) {
                   </td>
                   <td className="px-2 py-2.5">
                     <div className="flex items-center gap-2">
-                      <div className="h-2 w-32 overflow-hidden rounded-full bg-accent">
+                      <div
+                        className="flex h-2 w-32 overflow-hidden rounded-full bg-accent"
+                        role="img"
+                        aria-label={t('admin.model.shareAria', {
+                          className: formatLabel(item.name),
+                          train: item.trainCount,
+                          valid: item.validCount,
+                        })}
+                      >
                         <div
-                          className="h-full rounded-full bg-primary"
-                          style={{ width: `${Math.round((total / largest) * 100)}%` }}
+                          className="h-full bg-primary"
+                          style={{ width: `${Math.round((item.trainCount / largest) * 100)}%` }}
+                        />
+                        <div
+                          className="h-full bg-lime"
+                          style={{ width: `${Math.round((item.validCount / largest) * 100)}%` }}
                         />
                       </div>
                       <span className="text-xs text-muted tabular-nums">{total}</span>
@@ -237,14 +395,17 @@ export function AdminModelPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-widest text-muted">
-          {t('admin.model.kicker')}
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold text-forest sm:text-3xl">
-          {t('admin.model.title')}
-        </h1>
-        <p className="mt-2 max-w-3xl text-sm text-muted">{t('admin.model.description')}</p>
+      <header className="space-y-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-widest text-muted">
+            {t('admin.model.kicker')}
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold text-forest sm:text-3xl">
+            {t('admin.model.title')}
+          </h1>
+          <p className="mt-2 max-w-3xl text-sm text-muted">{t('admin.model.description')}</p>
+        </div>
+        <AdminModelTabs />
       </header>
 
       {query.isPending && (
@@ -269,6 +430,9 @@ export function AdminModelPage() {
 
       {query.data && (
         <>
+          <KpiStrip insights={query.data} />
+          <PipelineOverview />
+          <QualityFlags insights={query.data} />
           <BundleSection insights={query.data} />
           <InputContractSection insights={query.data} />
           <DatasetSection insights={query.data} />
