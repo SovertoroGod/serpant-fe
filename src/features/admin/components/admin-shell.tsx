@@ -3,7 +3,7 @@ import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-route
 import { useEffect, useState } from 'react';
 import { BrandLogo } from '@/shared/ui/brand-logo';
 import { useTranslation } from '@/shared/i18n/i18n';
-import { LanguageSwitcher } from '@/shared/i18n/language-switcher';
+import { LanguageToggle } from '@/shared/i18n/language-toggle';
 import { dropAdminQueries, useAdminLogoutMutation } from '../api/admin-queries';
 import { useAdminSessionStore } from '../model/admin-session-store';
 
@@ -70,6 +70,44 @@ export function AdminShell() {
               {t('admin.banner')}
             </Link>
             <Link
+              to="/admin/admins"
+              activeProps={{ 'aria-current': 'page', className: 'bg-on-forest/15 text-on-forest' }}
+              className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-semibold text-forest-muted transition-colors hover:bg-on-forest/10 hover:text-on-forest"
+            >
+              {t('admin.admins.nav')}
+            </Link>
+            <Link
+              to="/admin/users"
+              activeProps={{ 'aria-current': 'page', className: 'bg-on-forest/15 text-on-forest' }}
+              className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-semibold text-forest-muted transition-colors hover:bg-on-forest/10 hover:text-on-forest"
+            >
+              {t('admin.users.nav')}
+            </Link>
+          </div>
+
+          <div className="space-y-1">
+            <p className="px-3 text-xs font-semibold uppercase tracking-widest text-forest-muted">
+              {t('admin.modelSection')}
+            </p>
+            <Link
+              to="/admin/model"
+              activeOptions={{ exact: true }}
+              activeProps={{ 'aria-current': 'page', className: 'bg-on-forest/15 text-on-forest' }}
+              className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-semibold text-forest-muted transition-colors hover:bg-on-forest/10 hover:text-on-forest"
+            >
+              {t('admin.model.nav')}
+            </Link>
+            <Link
+              to="/admin/model/evaluation"
+              activeProps={{ 'aria-current': 'page', className: 'bg-on-forest/15 text-on-forest' }}
+              className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-semibold text-forest-muted transition-colors hover:bg-on-forest/10 hover:text-on-forest"
+            >
+              {t('admin.evaluation.nav')}
+            </Link>
+          </div>
+
+          <div className="space-y-1">
+            <Link
               to="/"
               className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium text-forest-muted transition-colors hover:bg-on-forest/10 hover:text-on-forest"
             >
@@ -80,7 +118,7 @@ export function AdminShell() {
       </div>
 
       <div className="mt-8 space-y-3 border-t border-on-forest/15 pt-4">
-        <LanguageSwitcher className="text-on-forest" />
+        <LanguageToggle tone="onDark" className="w-full" />
         {admin && (
           <div className="rounded-xl bg-on-forest/10 px-3 py-2.5">
             <p className="truncate text-sm font-medium text-on-forest">{admin.email}</p>
@@ -115,15 +153,18 @@ export function AdminShell() {
             {t('admin.badge')}
           </span>
         </div>
-        <button
-          type="button"
-          aria-expanded={mobileNavOpen}
-          aria-controls="admin-sidebar"
-          onClick={() => setMobileNavOpen((prev) => !prev)}
-          className="min-h-11 rounded-xl border border-on-forest/25 px-3.5 py-2 text-sm font-semibold text-on-forest hover:bg-on-forest/10"
-        >
-          {mobileNavOpen ? t('admin.closeMenu') : t('admin.menu')}
-        </button>
+        <div className="flex items-center gap-2">
+          <LanguageToggle tone="onDark" />
+          <button
+            type="button"
+            aria-expanded={mobileNavOpen}
+            aria-controls="admin-sidebar"
+            onClick={() => setMobileNavOpen((prev) => !prev)}
+            className="min-h-11 rounded-xl border border-on-forest/25 px-3.5 py-2 text-sm font-semibold text-on-forest hover:bg-on-forest/10"
+          >
+            {mobileNavOpen ? t('admin.closeMenu') : t('admin.menu')}
+          </button>
+        </div>
       </header>
 
       {/* Mobile drawer backdrop */}

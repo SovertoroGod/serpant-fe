@@ -17,6 +17,86 @@ export interface AdminLoginInput {
   password: string;
 }
 
+export interface AdminAccount {
+  id: number;
+  email: string;
+  isActive: boolean;
+  createdAt: number;
+}
+
+export type AdminAccountSortField = 'id' | 'email' | 'is_active' | 'created_at';
+
+export type AdminSortOrder = 'asc' | 'desc';
+
+export interface AdminAccountsQuery {
+  q?: string;
+  sort?: AdminAccountSortField;
+  order?: AdminSortOrder;
+  page?: number;
+  perPage?: number;
+}
+
+export interface AdminAccountsResult {
+  admins: AdminAccount[];
+  total: number;
+  page: number;
+  perPage: number;
+  totalPages: number;
+}
+
+export interface AdminUser {
+  id: number;
+  email: string;
+  displayName: string;
+  provider: string;
+  isAdmin: boolean;
+  createdAt: number;
+}
+
+export type AdminUserSortField = 'id' | 'email' | 'display_name' | 'provider' | 'created_at';
+
+export type AdminUserProviderFilter = 'all' | 'local' | 'google' | 'github';
+
+export interface AdminUsersQuery {
+  q?: string;
+  provider?: AdminUserProviderFilter;
+  sort?: AdminUserSortField;
+  order?: AdminSortOrder;
+  page?: number;
+  perPage?: number;
+}
+
+export interface AdminUsersResult {
+  users: AdminUser[];
+  total: number;
+  page: number;
+  perPage: number;
+  totalPages: number;
+}
+
+export interface AdminUserCreateInput {
+  email: string;
+  password: string;
+  displayName?: string;
+}
+
+export interface AdminUserUpdateInput {
+  email?: string;
+  password?: string;
+  displayName?: string;
+}
+
+export interface AdminAccountCreateInput {
+  email: string;
+  password: string;
+}
+
+export interface AdminAccountUpdateInput {
+  email?: string;
+  password?: string;
+  isActive?: boolean;
+}
+
 export interface SpeciesCardContent {
   commonName: string;
   scientificName: string;
@@ -61,6 +141,103 @@ export const CARD_FIELD_LIMITS = {
   coexistence: 1500,
 } as const;
 
+export interface ModelClassInsight {
+  name: string;
+  index: number;
+  trainCount: number;
+  validCount: number;
+  classWeight: number | null;
+  precision: number | null;
+  recall: number | null;
+  f1: number | null;
+  support: number;
+  rejected: number;
+}
+
+export interface ModelFineTuning {
+  epochs: number;
+  requestedLayers: number;
+  selectedLayers: string[];
+  learningRate: number | null;
+  batchNormalizationFrozen: boolean;
+}
+
+export interface ModelReloadParity {
+  verified: boolean;
+  samples: number;
+  maxAbsoluteError: number | null;
+}
+
+export interface ModelThreshold {
+  value: number | null;
+  source: string | null;
+  objective: string | null;
+  utility: number | null;
+}
+
+export interface ModelPreprocessing {
+  imageSize: [number, number] | null;
+  colorMode: string | null;
+  dtype: string | null;
+  inputRange: [number, number] | null;
+  exifTranspose: boolean;
+  resize: string | null;
+  rescaling: string | null;
+  augmentation: string | null;
+}
+
+export interface ModelBundle {
+  runId: string;
+  model: string | null;
+  createdAt: string | null;
+  seed: number | null;
+  bestStage: string | null;
+  bestValidationLoss: number | null;
+  stageValidationLosses: Record<string, number>;
+  initialWeights: string | null;
+  fineTuning: ModelFineTuning | null;
+  versions: Record<string, string>;
+  platform: string | null;
+  modelSha256: string | null;
+  dataReviewed: boolean | null;
+  testUsed: boolean | null;
+  selectionSplit: string | null;
+  reloadParity: ModelReloadParity | null;
+}
+
+export interface ModelDataset {
+  trainTotal: number;
+  validTotal: number;
+  trainCounts: Record<string, number>;
+  validCounts: Record<string, number>;
+}
+
+export interface ModelEvaluation {
+  split: string | null;
+  samples: number;
+  accuracy: number | null;
+  macroF1: number | null;
+  accepted: number;
+  rejected: number;
+  coverage: number | null;
+  acceptedAccuracy: number | null;
+  metricScope: string | null;
+  rejectionSemantics: string | null;
+  confusionMatrix: number[][];
+  confusionMatrixAxes: string[];
+  selectiveConfusionMatrix: number[][];
+  selectiveColumns: string[];
+}
+
+export interface ModelInsights {
+  bundle: ModelBundle;
+  preprocessing: ModelPreprocessing;
+  dataset: ModelDataset;
+  threshold: ModelThreshold;
+  classes: ModelClassInsight[];
+  evaluation: ModelEvaluation | null;
+}
+
 export type AdminErrorCode =
   | 'invalid_config'
   | 'network_error'
@@ -99,7 +276,14 @@ export function safeAdminRedirectPath(value: unknown): string | undefined {
   if (!trimmed.startsWith('/admin') || trimmed.startsWith('//') || trimmed.includes('?') || trimmed.includes('#')) {
     return undefined;
   }
-  if (trimmed === '/admin' || trimmed === '/admin/snakes') {
+  if (
+    trimmed === '/admin' ||
+    trimmed === '/admin/snakes' ||
+    trimmed === '/admin/admins' ||
+    trimmed === '/admin/users' ||
+    trimmed === '/admin/model' ||
+    trimmed === '/admin/model/evaluation'
+  ) {
     return trimmed;
   }
   if (trimmed.startsWith('/admin/snakes/')) {

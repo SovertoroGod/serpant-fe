@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { AuthSession } from './auth-types';
+import { readSessionJson, removeSessionJson, writeSessionJson } from '@/shared/storage/session-storage';
+import type { AuthProvider, AuthSession } from './auth-types';
 
 /**
  * `checking` means a session response was accepted but `/me` has not verified
@@ -63,14 +64,16 @@ export const initialSessionState = {
 };
 
 /**
- * The bearer token lives here and nowhere else: no localStorage, sessionStorage
- * or persisted Zustand. A reload intentionally starts signed out until the
- * backend supports a secure cookie-based session.
+ * The live credential lives here. A copy is mirrored into tab-scoped
+ * `sessionStorage` so a page refresh can re-verify the session instead of
+ * starting signed out; it is removed on sign-out and never written to
+ * `localStorage`.
  */
 export const useSessionStore = create<SessionState>((set) => ({
   ...initialSessionState,
   beginVerification: (session) => {
     startVerificationWait();
+    persistSession(session);
     set({
       status: 'checking',
       token: session.accessToken,
@@ -87,6 +90,7 @@ export const useSessionStore = create<SessionState>((set) => ({
     finishVerificationWait();
   },
   applyRefreshedSession: (session) => {
+    persistSession(session);
     set({
       token: session.accessToken,
       refreshToken: session.refreshToken,
@@ -101,10 +105,69 @@ export const useSessionStore = create<SessionState>((set) => ({
     finishVerificationWait();
   },
   clearSession: () => {
+    removeSessionJson(SESSION_STORAGE_KEY);
     set({ ...initialSessionState });
     finishVerificationWait();
   },
 }));
+
+/** Tab-scoped key holding the session that survives a refresh. */
+export const SESSION_STORAGE_KEY = 'serpent-snap.auth.session';
+
+function persistSession(session: AuthSession): void {
+  writeSessionJson(SESSION_STORAGE_KEY, session);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/** Accepts only a fully-formed, unexpired session; anything else is discarded. */
+function parseStoredSession(value: unknown): AuthSession | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const stored = value as Record<string, unknown>;
+  if (
+    typeof stored.accessToken !== 'string' || !stored.accessToken ||
+    typeof stored.refreshToken !== 'string' || !stored.refreshToken ||
+    typeof stored.email !== 'string' || !stored.email ||
+    typeof stored.provider !== 'string' ||
+    typeof stored.providerId !== 'string' ||
+    !isFiniteNumber(stored.userId) ||
+    !isFiniteNumber(stored.accessExpiresAt) ||
+    !isFiniteNumber(stored.refreshExpiresAt)
+  ) {
+    return null;
+  }
+  return {
+    accessToken: stored.accessToken,
+    refreshToken: stored.refreshToken,
+    userId: stored.userId,
+    email: stored.email,
+    provider: stored.provider as AuthProvider,
+    providerId: stored.providerId,
+    accessExpiresAt: stored.accessExpiresAt,
+    refreshExpiresAt: stored.refreshExpiresAt,
+  };
+}
+
+/**
+ * Puts a stored session back into `checking` so route guards wait for `/me`
+ * instead of redirecting to sign-in. Must run before the router first renders.
+ * Returns whether a session was restored.
+ */
+export function restoreSessionFromStorage(): boolean {
+  const stored = parseStoredSession(readSessionJson(SESSION_STORAGE_KEY));
+  if (!stored) {
+    removeSessionJson(SESSION_STORAGE_KEY);
+    return false;
+  }
+  if (stored.refreshExpiresAt * 1000 <= Date.now()) {
+    removeSessionJson(SESSION_STORAGE_KEY);
+    return false;
+  }
+  useSessionStore.getState().beginVerification(stored);
+  return true;
+}
 
 export function getAuthToken(): string | null {
   return useSessionStore.getState().token;

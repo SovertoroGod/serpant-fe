@@ -7,7 +7,7 @@ import { establishAdminSession, useAdminLoginMutation } from '../api/admin-queri
 import { useAdminSessionStore } from '../model/admin-session-store';
 import { safeAdminRedirectPath } from '../model/admin-types';
 import { useTranslation } from '@/shared/i18n/i18n';
-import { LanguageSwitcher } from '@/shared/i18n/language-switcher';
+import { LanguageToggle } from '@/shared/i18n/language-toggle';
 
 export function AdminLoginPage() {
   const { t } = useTranslation();
@@ -84,7 +84,7 @@ export function AdminLoginPage() {
         </div>
 
         <div className="mt-4 flex justify-end">
-          <LanguageSwitcher />
+          <LanguageToggle />
         </div>
 
         <h1 className="mt-4 text-2xl font-semibold tracking-tight text-forest">

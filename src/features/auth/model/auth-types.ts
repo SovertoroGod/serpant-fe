@@ -5,7 +5,9 @@ export type AuthProvider = (typeof AUTH_PROVIDERS)[number];
 export const MIN_PASSWORD_LENGTH = 10;
 
 /**
- * Server-issued credential pair. Held in memory for this tab only.
+ * Server-issued credential pair. Live in memory, mirrored into tab-scoped
+ * `sessionStorage` so a refresh can re-verify it, and never written to
+ * `localStorage`.
  *
  * `accessToken` is short-lived and authorizes API calls; `refreshToken` is
  * long-lived, single-use per rotation, and only exchanges for a new pair.

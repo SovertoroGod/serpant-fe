@@ -13,6 +13,7 @@ describe('safeAdminRedirectPath', () => {
   it('accepts recognized admin routes only', () => {
     expect(safeAdminRedirectPath('/admin')).toBe('/admin');
     expect(safeAdminRedirectPath('/admin/snakes')).toBe('/admin/snakes');
+    expect(safeAdminRedirectPath('/admin/users')).toBe('/admin/users');
     expect(safeAdminRedirectPath('/admin/snakes/cobra')).toBe('/admin/snakes/cobra');
     expect(safeAdminRedirectPath('/admin/snakes/unknown')).toBeUndefined();
     expect(safeAdminRedirectPath('/account')).toBeUndefined();
@@ -71,6 +72,68 @@ describe('adminClient', () => {
         coexistence: 'Coex',
       }),
     ).rejects.toMatchObject({ code: 'validation_error', status: 400 });
+  });
+
+  it('requests the admin list with search and sorting parameters', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({ admins: [], total: 0 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await client.getAdmins('tok', {
+      q: '  ops@example.com ',
+      sort: 'email',
+      order: 'desc',
+      page: 2,
+      perPage: 25,
+    });
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'http://localhost:5000/admin/admins?q=ops%40example.com&sort=email&order=desc&page=2&per_page=25',
+    );
+  });
+
+  it('requests the user list with search and sorting and parses accounts', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      jsonResponse({
+        users: [
+          {
+            id: 7,
+            email: 'a@b.com',
+            display_name: 'Ann',
+            provider: 'local',
+            is_admin: false,
+            created_at: 1_700_000_000,
+          },
+        ],
+        total: 1,
+        page: 1,
+        per_page: 10,
+        total_pages: 1,
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await client.getUsers('tok', {
+      q: ' Ann ',
+      provider: 'google',
+      sort: 'display_name',
+      order: 'desc',
+      page: 1,
+      perPage: 10,
+    });
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'http://localhost:5000/admin/users?q=Ann&provider=google&sort=display_name&order=desc&page=1&per_page=10',
+    );
+    expect(result.users[0]).toEqual({
+      id: 7,
+      email: 'a@b.com',
+      displayName: 'Ann',
+      provider: 'local',
+      isAdmin: false,
+      createdAt: 1_700_000_000,
+    });
+    expect(result.totalPages).toBe(1);
+    expect(result.perPage).toBe(10);
   });
 
   it('parses paginated admin species card slots including null content', async () => {

@@ -23,6 +23,7 @@ export const authKeys = {
 };
 
 let refreshInFlight: Promise<AuthSession> | null = null;
+let restoreInFlight: Promise<void> | null = null;
 
 /**
  * Exchange the stored refresh token for a new pair.
@@ -162,6 +163,38 @@ export async function establishSession(
     }
     throw authError;
   }
+}
+
+/**
+ * Finishes the sign-in that `restoreSessionFromStorage` put back into
+ * `checking` after a reload: `/me` (with one silent refresh) must confirm the
+ * credential before any protected route renders.
+ */
+export function resumeStoredSession(queryClient: QueryClient): Promise<void> {
+  if (useSessionStore.getState().status !== 'checking') return Promise.resolve();
+  if (!restoreInFlight) {
+    restoreInFlight = queryClient
+      .fetchQuery({ ...currentUserQueryOptions(), staleTime: 0 })
+      .then(() => {
+        if (useSessionStore.getState().status === 'checking') {
+          useSessionStore.getState().markAuthenticated();
+        }
+      })
+      .catch((error: unknown) => {
+        const authError = toAuthError(error);
+        if (useSessionStore.getState().status !== 'checking') return;
+        dropSessionQueries(queryClient);
+        if (authError.status === 401 || authError.code === 'invalid_response') {
+          useSessionStore.getState().clearSession();
+        } else {
+          useSessionStore.getState().markVerificationFailed(authError.message);
+        }
+      })
+      .finally(() => {
+        restoreInFlight = null;
+      });
+  }
+  return restoreInFlight;
 }
 
 export async function loginWithPassword(

@@ -20,8 +20,12 @@ import { AdminShell } from '@/features/admin/components/admin-shell';
 import { useAdminSessionStore, waitForAdminSessionSettled } from '@/features/admin/model/admin-session-store';
 import { safeAdminRedirectPath } from '@/features/admin/model/admin-types';
 import { AdminLoginPage } from '@/features/admin/pages/admin-login-page';
+import { AdminAdminsPage } from '@/features/admin/pages/admin-admins-page';
+import { AdminUsersPage } from '@/features/admin/pages/admin-users-page';
 import { AdminSnakeEditorPage } from '@/features/admin/pages/admin-snake-editor-page';
 import { AdminSnakesPage } from '@/features/admin/pages/admin-snakes-page';
+import { AdminModelPage } from '@/features/admin/pages/admin-model-page';
+import { AdminModelEvaluationPage } from '@/features/admin/pages/admin-model-evaluation-page';
 import { useTranslation } from '@/shared/i18n/i18n';
 import { LanguageSwitcher } from '@/shared/i18n/language-switcher';
 
@@ -196,6 +200,34 @@ const adminSnakesRoute = createRoute({
   component: AdminSnakesPage,
 });
 
+const adminAdminsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/admins',
+  beforeLoad: ({ location }) => requireAdminAuthenticated(location.pathname),
+  component: AdminAdminsPage,
+});
+
+const adminUsersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/users',
+  beforeLoad: ({ location }) => requireAdminAuthenticated(location.pathname),
+  component: AdminUsersPage,
+});
+
+const adminModelRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/model',
+  beforeLoad: ({ location }) => requireAdminAuthenticated(location.pathname),
+  component: AdminModelPage,
+});
+
+const adminModelEvaluationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/model/evaluation',
+  beforeLoad: ({ location }) => requireAdminAuthenticated(location.pathname),
+  component: AdminModelEvaluationPage,
+});
+
 const adminSnakeEditorRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/admin/snakes/$label',
@@ -215,6 +247,10 @@ export const router = createRouter({
     adminLoginRoute,
     adminIndexRoute,
     adminSnakesRoute,
+    adminAdminsRoute,
+    adminUsersRoute,
+    adminModelRoute,
+    adminModelEvaluationRoute,
     adminSnakeEditorRoute,
   ]),
 });
